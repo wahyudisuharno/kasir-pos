@@ -775,14 +775,37 @@ function bindPosEvents() {
   });
 }
 
+function getActivePaymentMethods() {
+  return (state.paymentMethods || []).filter((m) => m.aktif !== false);
+}
+
 function formatPaymentChannelsText() {
-  const activeList = (state.paymentMethods || []).filter((m) => m.aktif !== false);
+  const activeList = getActivePaymentMethods();
   if (activeList.length === 0) {
-    return "Info pembayaran: silakan atur no. rekening di tab Keuangan & Kas.";
+    return "Info pembayaran: silakan aktifkan rekening/metode di tab Keuangan & Kas.";
   }
   return activeList.map((m) => {
     const an = m.atas_nama ? ` a.n. ${m.atas_nama}` : "";
     return `• ${m.kanal}: *${m.nomor}*${an}`;
+  }).join("\n");
+}
+
+function renderNotaPaymentBox() {
+  const box = $("notaPaymentBox");
+  const listEl = $("notaPaymentList");
+  if (!box || !listEl) return;
+
+  const activeList = getActivePaymentMethods();
+  if (activeList.length === 0) {
+    box.classList.add("hidden");
+    listEl.textContent = "";
+    return;
+  }
+
+  box.classList.remove("hidden");
+  listEl.textContent = activeList.map((m) => {
+    const an = m.atas_nama ? ` (a.n. ${m.atas_nama})` : "";
+    return `• ${m.kanal}: ${m.nomor}${an}`;
   }).join("\n");
 }
 
@@ -881,6 +904,7 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
   $("notaBayar").textContent = fmtRp(order.nominal_bayar);
   $("notaSisa").textContent = fmtRp(order.sisa_tagihan);
 
+  renderNotaPaymentBox();
   setActiveWaTemplate(defaultTpl);
   $("notaModal").classList.remove("hidden");
 }
@@ -1211,23 +1235,39 @@ function renderPaymentMethodsTable() {
   }
 
   body.innerHTML = state.paymentMethods.map((m) => {
+    const isActive = m.aktif !== false;
     const an = m.atas_nama ? `<div class="row-sub">a.n. ${m.atas_nama}</div>` : "";
-    const stBadge = m.aktif !== false
+    const stBadge = isActive
       ? '<span class="badge aman">Aktif</span>'
       : '<span class="badge">Nonaktif</span>';
+    const toggleLabel = isActive ? "Nonaktifkan" : "Aktifkan";
+
     return `
       <tr>
         <td><strong>${m.kanal}</strong></td>
         <td><strong>${m.nomor}</strong>${an}</td>
         <td>${stBadge}</td>
         <td class="nowrap-cell">
-          <button class="btn btn-sm" onclick="editPaymentMethod('${m.id}')">Edit</button>
-          <button class="btn btn-sm" onclick="deletePaymentMethod('${m.id}')">Hapus</button>
+          <button type="button" class="btn btn-sm" onclick="togglePaymentMethodActive('${m.id}')">${toggleLabel}</button>
+          <button type="button" class="btn btn-sm" onclick="editPaymentMethod('${m.id}')">Edit</button>
+          <button type="button" class="btn btn-sm" onclick="deletePaymentMethod('${m.id}')">Hapus</button>
         </td>
       </tr>
     `;
   }).join("");
 }
+
+window.togglePaymentMethodActive = function (id) {
+  const m = state.paymentMethods.find((item) => item.id === id);
+  if (!m) return;
+  m.aktif = !(m.aktif !== false);
+  savePaymentMethods();
+  renderPaymentMethodsTable();
+  renderNotaPaymentBox();
+  if (state.activeNota && state.activeWaTemplate === "pelunasan") {
+    setActiveWaTemplate("pelunasan");
+  }
+};
 
 window.editPaymentMethod = function (id) {
   const m = state.paymentMethods.find((item) => item.id === id);
@@ -1243,6 +1283,7 @@ window.deletePaymentMethod = function (id) {
   state.paymentMethods = state.paymentMethods.filter((item) => item.id !== id);
   savePaymentMethods();
   renderPaymentMethodsTable();
+  renderNotaPaymentBox();
   if (state.activeNota && state.activeWaTemplate === "pelunasan") {
     setActiveWaTemplate("pelunasan");
   }
@@ -1274,6 +1315,7 @@ function bindPaymentEvents() {
 
     savePaymentMethods();
     renderPaymentMethodsTable();
+    renderNotaPaymentBox();
     resetPaymentMethodForm();
 
     if (state.activeNota && state.activeWaTemplate === "pelunasan") {
@@ -1622,6 +1664,7 @@ async function importFinanceJson(e) {
     renderOrdersTable();
     renderInventoryTab();
     renderFinanceTab();
+    renderNotaPaymentBox();
     alert("Backup JSON berhasil dipulihkan ke aplikasi.");
   } catch (err) {
     alert("Gagal mengimpor file JSON: " + err.message);
