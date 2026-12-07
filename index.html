@@ -46,6 +46,8 @@
       <button class="tab-btn" data-tab="orders">Antrean & Pelunasan</button>
       <button class="tab-btn" data-tab="inventory">Katalog & Stok</button>
       <button class="tab-btn" data-tab="finance">Keuangan & Kas</button>
+	  <button class="tab-btn" data-tab="finance">Keuangan & Kas</button>
+      <button class="tab-btn" data-tab="partners">Mitra</button>
     </nav>
 
     <!-- TAB 1: POS -->
@@ -351,15 +353,23 @@
             </div>
           </div>
 
-          <div class="field">
-            <label for="katIdBahan">ID Bahan Terkait di Stok (opsional)</label>
-            <input
-              type="text"
-              id="katIdBahan"
-              placeholder="Contoh: BHN-MUG-01"
-            />
+          <div class="form-grid">
+            <div class="field">
+              <label for="katIdBahan">ID Bahan Terkait di Stok (opsional)</label>
+              <input
+                type="text"
+                id="katIdBahan"
+                placeholder="Contoh: BHN-MUG-01"
+              />
+            </div>
+            <div class="field">
+              <label for="katMitraId">Mitra Terkait (opsional)</label>
+              <select id="katMitraId">
+                <option value="">-- Internal / Tanpa Mitra --</option>
+              </select>
+            </div>
           </div>
-
+		  
           <div class="btn-row">
             <button type="submit" class="btn btn-primary">Simpan Produk</button>
             <button type="button" class="btn" id="btnResetKatalog">
@@ -758,6 +768,97 @@
         </div>
       </div>
     </section>
+	
+	<!-- TAB 5: MITRA -->
+    <section id="tab-partners" class="grid-2 hidden">
+      <div class="card">
+        <div class="card-title">Form Tambah / Edit Mitra</div>
+        <form id="formMitra">
+          <input type="hidden" id="mitraEditId" />
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="mitraNama">Nama Mitra</label>
+              <input
+                type="text"
+                id="mitraNama"
+                required
+                placeholder="Contoh: Mitra Cetak A3 Kotagede"
+              />
+            </div>
+            <div class="field">
+              <label for="mitraNoWa">Nomor WhatsApp Mitra</label>
+              <input
+                type="text"
+                id="mitraNoWa"
+                required
+                placeholder="Contoh: 081234567890"
+              />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="mitraLayanan">Layanan yang Disediakan</label>
+              <input
+                type="text"
+                id="mitraLayanan"
+                required
+                placeholder="Contoh: Cetak A3+, Sablon DTF, Finishing"
+              />
+            </div>
+            <div class="field">
+              <label for="mitraJamKerja">Jam Kerja</label>
+              <input
+                type="text"
+                id="mitraJamKerja"
+                required
+                placeholder="Contoh: Senin–Sabtu 08.00–20.00, Minggu >12.00"
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="mitraAktif">Status Mitra</label>
+            <select id="mitraAktif">
+              <option value="true">Aktif</option>
+              <option value="false">Nonaktif</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Simpan Mitra</button>
+            <button type="button" class="btn" id="btnResetMitra">Reset Form</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Daftar Mitra & Layanan</span>
+          <input
+            type="text"
+            id="searchMitra"
+            class="search-input-sm"
+            placeholder="Cari mitra / layanan..."
+          />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mitra & Jam Kerja</th>
+                <th>Layanan</th>
+                <th>No. WA</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="mitraTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>	
+	
   </div>
 
   <!-- MODAL NOTA SIAP SIMPAN PDF -->

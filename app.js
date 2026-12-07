@@ -2,6 +2,7 @@ const API_URL =
   "https://script.google.com/macros/s/AKfycbx6fnbbrFEbkxsqLElTrbOi6ujwbsPfLvgE9bTRDTzEHBajr-yVHSwPO6kPp-QAnvO_/exec";
 const PAYMENT_STORAGE_KEY = "omah_oelin_payment_methods_v1";
 const BIZ_PROFILE_STORAGE_KEY = "omah_oelin_biz_profile_v1";
+const PARTNER_STORAGE_KEY = "omah_oelin_partners_v1";
 
 const DEFAULT_BIZ_PROFILE = {
   nama_usaha: "Omah Oelin Digital Printing",
@@ -50,7 +51,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "LUAS_M2",
     harga_dasar: 25000,
     harga_grosir_min10: 22000,
-    id_bahan_terkait: "BHN-FR280"
+    id_bahan_terkait: "BHN-FR280",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-002",
@@ -59,7 +61,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "LUAS_M2",
     harga_dasar: 35000,
     harga_grosir_min10: 32000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-003",
@@ -68,7 +71,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "LEMBAR",
     harga_dasar: 4500,
     harga_grosir_min10: 3800,
-    id_bahan_terkait: "BHN-AC260"
+    id_bahan_terkait: "BHN-AC260",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-004",
@@ -77,7 +81,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "QTY_SATUAN",
     harga_dasar: 18000,
     harga_grosir_min10: 15000,
-    id_bahan_terkait: "BHN-MUG-01"
+    id_bahan_terkait: "BHN-MUG-01",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-005",
@@ -86,7 +91,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "QTY_SATUAN",
     harga_dasar: 45000,
     harga_grosir_min10: 40000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-006",
@@ -95,7 +101,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "QTY_SATUAN",
     harga_dasar: 55000,
     harga_grosir_min10: 48000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-007",
@@ -104,7 +111,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "BOX",
     harga_dasar: 180000,
     harga_grosir_min10: 165000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-008",
@@ -113,7 +121,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "PACK",
     harga_dasar: 110000,
     harga_grosir_min10: 95000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-009",
@@ -122,7 +131,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "PACK",
     harga_dasar: 45000,
     harga_grosir_min10: 40000,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   },
   {
     id_produk: "PRD-010",
@@ -131,7 +141,8 @@ const DEFAULT_KATALOG = [
     tipe_hitung: "PAKET",
     harga_dasar: 35000,
     harga_grosir_min10: 0,
-    id_bahan_terkait: ""
+    id_bahan_terkait: "",
+    id_mitra: ""
   }
 ];
 
@@ -165,6 +176,17 @@ const DEFAULT_PAYMENT_METHODS = [
     kanal: "Transfer Bank",
     nomor: "Silakan isi no. rekening di tab Keuangan & Kas",
     atas_nama: "",
+    aktif: true
+  }
+];
+
+const DEFAULT_PARTNERS = [
+  {
+    id_mitra: "MTR-001",
+    nama_mitra: "Workshop Utama Kotagede",
+    no_wa: "",
+    layanan: "Banner, Cetak A3, Merchandise, Kalender, Stationery",
+    jam_kerja: "Senin–Sabtu 08.00–21.00 WIB, Minggu setelah 12.00 WIB",
     aktif: true
   }
 ];
@@ -218,12 +240,28 @@ function savePaymentMethods() {
   localStorage.setItem(PAYMENT_STORAGE_KEY, JSON.stringify(state.paymentMethods));
 }
 
+function loadPartners() {
+  try {
+    const raw = localStorage.getItem(PARTNER_STORAGE_KEY);
+    if (!raw) return [...DEFAULT_PARTNERS];
+    const p = JSON.parse(raw);
+    return Array.isArray(p) ? p : [...DEFAULT_PARTNERS];
+  } catch {
+    return [...DEFAULT_PARTNERS];
+  }
+}
+
+function savePartners() {
+  localStorage.setItem(PARTNER_STORAGE_KEY, JSON.stringify(state.partners));
+}
+
 const state = {
   bizProfile: loadBizProfile(),
   draftLogoUrl: loadBizProfile().logo_data_url,
   katalog: [...DEFAULT_KATALOG],
   stok: [...DEFAULT_STOK],
   paymentMethods: loadPaymentMethods(),
+  partners: loadPartners(),
   cart: [],
   orders: [],
   details: [],
@@ -484,13 +522,155 @@ function bindTabsAndTheme() {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.getAttribute("data-tab");
-      ["pos", "orders", "inventory", "finance"].forEach((tab) => {
-        $(`tab-${tab}`).classList.toggle("hidden", target !== tab);
+      ["pos", "orders", "inventory", "finance", "partners"].forEach((tab) => {
+        const sec = $(`tab-${tab}`);
+        if (sec) sec.classList.toggle("hidden", target !== tab);
       });
       if (target === "orders") renderOrdersTable();
-      if (target === "inventory") renderInventoryTab();
+      if (target === "inventory") {
+        populatePartnerSelect($("katMitraId")?.value || "");
+        renderInventoryTab();
+      }
       if (target === "finance") renderFinanceTab();
+      if (target === "partners") renderPartnersTable();
     });
+  });
+}
+
+function getPartnerById(idMitra) {
+  if (!idMitra) return null;
+  return (state.partners || []).find((m) => m.id_mitra === idMitra) || null;
+}
+
+function populatePartnerSelect(selectedId = "") {
+  const sel = $("katMitraId");
+  if (!sel) return;
+  const activePartners = (state.partners || []).filter((m) => m.aktif !== false);
+  const options = ['<option value="">-- Internal / Tanpa Mitra --</option>'].concat(
+    activePartners.map((m) => {
+      const jam = m.jam_kerja ? ` (${m.jam_kerja})` : "";
+      return `<option value="${m.id_mitra}">${m.nama_mitra}${jam}</option>`;
+    })
+  );
+  sel.innerHTML = options.join("");
+  if (selectedId && activePartners.some((m) => m.id_mitra === selectedId)) {
+    sel.value = selectedId;
+  } else {
+    sel.value = "";
+  }
+}
+
+function renderPartnersTable() {
+  const body = $("mitraTableBody");
+  if (!body) return;
+  const q = ($("searchMitra")?.value || "").trim().toLowerCase();
+  const list = (state.partners || []).filter((m) => {
+    if (!q) return true;
+    return String(m.nama_mitra || "").toLowerCase().includes(q)
+      || String(m.layanan || "").toLowerCase().includes(q)
+      || String(m.no_wa || "").toLowerCase().includes(q)
+      || String(m.jam_kerja || "").toLowerCase().includes(q);
+  });
+
+  if (list.length === 0) {
+    body.innerHTML = '<tr><td colspan="4" class="empty-cell">Belum ada data mitra</td></tr>';
+    return;
+  }
+
+  body.innerHTML = list.map((m) => {
+    const isActive = m.aktif !== false;
+    const badge = isActive
+      ? '<span class="badge aman">Aktif</span>'
+      : '<span class="badge">Nonaktif</span>';
+    const waClean = String(m.no_wa || "").replace(/\D/g, "");
+    const waNorm = waClean.startsWith("0") ? "62" + waClean.slice(1) : waClean;
+    const waDisplay = waNorm
+      ? `<a href="https://wa.me/${waNorm}" target="_blank" rel="noopener">${m.no_wa}</a>`
+      : (m.no_wa || "-");
+
+    return `
+      <tr>
+        <td>
+          <strong>${m.nama_mitra}</strong> ${badge}
+          <div class="row-sub">Jam kerja: ${m.jam_kerja || "-"}</div>
+        </td>
+        <td>${m.layanan || "-"}</td>
+        <td class="nowrap-cell">${waDisplay}</td>
+        <td class="nowrap-cell">
+          <button type="button" class="btn btn-sm" onclick="editMitra('${m.id_mitra}')">Edit</button>
+          <button type="button" class="btn btn-sm" onclick="deleteMitra('${m.id_mitra}')">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+window.editMitra = function (idMitra) {
+  const m = state.partners.find((item) => item.id_mitra === idMitra);
+  if (!m) return;
+  $("mitraEditId").value = m.id_mitra;
+  $("mitraNama").value = m.nama_mitra;
+  $("mitraNoWa").value = m.no_wa || "";
+  $("mitraLayanan").value = m.layanan || "";
+  $("mitraJamKerja").value = m.jam_kerja || "";
+  $("mitraAktif").value = String(m.aktif !== false);
+};
+
+window.deleteMitra = async function (idMitra) {
+  state.partners = state.partners.filter((item) => item.id_mitra !== idMitra);
+  state.katalog.forEach((p) => {
+    if (p.id_mitra === idMitra) p.id_mitra = "";
+  });
+  savePartners();
+  populatePartnerSelect($("katMitraId")?.value || "");
+  renderPartnersTable();
+  renderInventoryTab();
+
+  try {
+    await postApi({ action: "deletePartner", id_mitra: idMitra });
+  } catch (err) {
+    console.warn("Gagal hapus mitra di Google Sheets:", err.message);
+  }
+};
+
+function resetMitraForm() {
+  $("formMitra")?.reset();
+  if ($("mitraEditId")) $("mitraEditId").value = "";
+  if ($("mitraAktif")) $("mitraAktif").value = "true";
+}
+
+function bindMitraEvents() {
+  $("searchMitra")?.addEventListener("input", renderPartnersTable);
+  $("btnResetMitra")?.addEventListener("click", resetMitraForm);
+
+  $("formMitra")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const editId = $("mitraEditId").value.trim();
+    const item = {
+      id_mitra: editId || ("MTR-" + Date.now().toString().slice(-4)),
+      nama_mitra: $("mitraNama").value.trim(),
+      no_wa: $("mitraNoWa").value.trim(),
+      layanan: $("mitraLayanan").value.trim(),
+      jam_kerja: $("mitraJamKerja").value.trim(),
+      aktif: $("mitraAktif").value === "true"
+    };
+
+    const idx = state.partners.findIndex((m) => m.id_mitra === item.id_mitra);
+    if (idx >= 0) state.partners.splice(idx, 1);
+    state.partners.unshift(item);
+
+    savePartners();
+    populatePartnerSelect($("katMitraId")?.value || "");
+    renderPartnersTable();
+    renderInventoryTab();
+    resetMitraForm();
+
+    try {
+      const res = await postApi({ action: "upsertPartner", ...item });
+      if (res && !res.ok) throw new Error(res.error);
+    } catch (err) {
+      alert("Tersimpan lokal, namun gagal sinkron ke Google Sheets: " + err.message);
+    }
   });
 }
 
@@ -675,6 +855,7 @@ function bindPosEvents() {
       nama_item_snapshot: prod.nama_produk,
       tipe_hitung: prod.tipe_hitung,
       id_bahan_terkait: prod.id_bahan_terkait || "",
+      id_mitra: prod.id_mitra || "",
       panjang_cm: p,
       lebar_cm: l,
       qty,
@@ -1053,9 +1234,11 @@ function getFilteredKatalogList() {
     const matchCat = cat === "ALL" || normCat(p.kategori) === normCat(cat);
     if (!matchCat) return false;
     if (!q) return true;
+    const partner = getPartnerById(p.id_mitra);
     return String(p.nama_produk || "").toLowerCase().includes(q)
       || String(p.id_produk || "").toLowerCase().includes(q)
-      || String(p.kategori || "").toLowerCase().includes(q);
+      || String(p.kategori || "").toLowerCase().includes(q)
+      || String(partner?.nama_mitra || "").toLowerCase().includes(q);
   });
 }
 
@@ -1074,17 +1257,24 @@ function renderInventoryTab() {
   if (visibleRows.length === 0) {
     katBody.innerHTML = '<tr><td colspan="4" class="empty-cell">Tidak ada produk sesuai filter</td></tr>';
   } else {
-    katBody.innerHTML = visibleRows.map((p) => `
-      <tr>
-        <td>
-          <strong>${p.nama_produk}</strong>
-          <div class="row-sub">${p.id_produk} • ${formatCategoryLabel(p.kategori)}</div>
-        </td>
-        <td><span class="badge">${p.tipe_hitung}</span></td>
-        <td>${fmtRp(p.harga_dasar)} / ${getUnitLabel(p.tipe_hitung)}</td>
-        <td><button class="btn btn-sm" onclick="editKatalog('${p.id_produk}')">Edit</button></td>
-      </tr>
-    `).join("");
+    katBody.innerHTML = visibleRows.map((p) => {
+      const partner = getPartnerById(p.id_mitra);
+      const partnerSub = partner
+        ? `<div class="row-sub">Mitra: ${partner.nama_mitra}${partner.jam_kerja ? ` • ${partner.jam_kerja}` : ""}</div>`
+        : "";
+      return `
+        <tr>
+          <td>
+            <strong>${p.nama_produk}</strong>
+            <div class="row-sub">${p.id_produk} • ${formatCategoryLabel(p.kategori)}</div>
+            ${partnerSub}
+          </td>
+          <td><span class="badge">${p.tipe_hitung}</span></td>
+          <td>${fmtRp(p.harga_dasar)} / ${getUnitLabel(p.tipe_hitung)}</td>
+          <td><button class="btn btn-sm" onclick="editKatalog('${p.id_produk}')">Edit</button></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   const pageInfoEl = $("katalogPageInfo");
@@ -1139,6 +1329,7 @@ window.editKatalog = function (idProduk) {
   setMoneyInput("katHargaDasar", p.harga_dasar);
   setMoneyInput("katHargaGrosir", p.harga_grosir_min10 || 0);
   $("katIdBahan").value = p.id_bahan_terkait || "";
+  populatePartnerSelect(p.id_mitra || "");
 };
 
 function resetKatalogForm() {
@@ -1146,6 +1337,7 @@ function resetKatalogForm() {
   $("katIdProduk").value = "";
   setMoneyInput("katHargaDasar", 15000);
   setMoneyInput("katHargaGrosir", 0);
+  populatePartnerSelect("");
 }
 
 window.adjustStockUI = async function (idBahan, delta) {
@@ -1195,6 +1387,7 @@ function bindInventoryEvents() {
       harga_dasar: getMoneyInput("katHargaDasar"),
       harga_grosir_min10: getMoneyInput("katHargaGrosir"),
       id_bahan_terkait: $("katIdBahan").value.trim(),
+      id_mitra: $("katMitraId")?.value || "",
       aktif: true
     };
 
@@ -1604,6 +1797,7 @@ function exportFinanceJson() {
     bizProfile: { ...state.bizProfile },
     katalog: state.katalog,
     stok: state.stok,
+    partners: state.partners,
     orders: state.orders,
     details: state.details,
     pembayaran: state.pembayaran,
@@ -1623,18 +1817,22 @@ async function importFinanceJson(e) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Format objek JSON tidak valid.");
     }
-    const keys = ["katalog", "stok", "orders", "details", "pembayaran", "paymentMethods", "bizProfile"];
+    const keys = ["katalog", "stok", "partners", "orders", "details", "pembayaran", "paymentMethods", "bizProfile"];
     if (!keys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k))) {
       throw new Error("File JSON tidak memuat struktur backup POS yang dikenali.");
     }
 
     const ok = confirm(
-      "Impor file JSON akan menimpa data aktif di aplikasi saat ini (katalog, stok, order, kas & pengaturan). Lanjutkan?"
+      "Impor file JSON akan menimpa data aktif di aplikasi saat ini (katalog, stok, mitra, order, kas & pengaturan). Lanjutkan?"
     );
     if (!ok) return;
 
     if (Array.isArray(parsed.katalog)) state.katalog = parsed.katalog;
     if (Array.isArray(parsed.stok)) state.stok = parsed.stok;
+    if (Array.isArray(parsed.partners)) {
+      state.partners = parsed.partners;
+      savePartners();
+    }
     if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
     if (Array.isArray(parsed.details)) state.details = parsed.details;
     if (Array.isArray(parsed.pembayaran)) state.pembayaran = parsed.pembayaran;
@@ -1660,10 +1858,12 @@ async function importFinanceJson(e) {
     }
 
     state.katalogPage = 1;
+    populatePartnerSelect($("katMitraId")?.value || "");
     populateProdukSelect();
     renderOrdersTable();
     renderInventoryTab();
     renderFinanceTab();
+    renderPartnersTable();
     renderNotaPaymentBox();
     alert("Backup JSON berhasil dipulihkan ke aplikasi.");
   } catch (err) {
@@ -1818,15 +2018,27 @@ async function syncFromSheets() {
     if (Array.isArray(json.data.stok) && json.data.stok.length > 0) {
       state.stok = [...json.data.stok].reverse();
     }
+    if (Array.isArray(json.data.mitra)) {
+      if (json.data.mitra.length > 0) {
+        state.partners = [...json.data.mitra].reverse();
+        savePartners();
+      } else if (state.partners.length > 0) {
+        for (const m of state.partners) {
+          await postApi({ action: "upsertPartner", ...m });
+        }
+      }
+    }
     state.orders = (json.data.orders || []).slice().reverse();
     state.details = json.data.details || [];
     state.pembayaran = (json.data.pembayaran || []).slice().reverse();
     state.katalogPage = 1;
+    populatePartnerSelect($("katMitraId")?.value || "");
     populateProdukSelect();
     renderOrdersTable();
     renderInventoryTab();
     renderFinanceTab();
-    banner.textContent = "Terhubung ke Google Sheets — data katalog, stok, order & kas tersinkronisasi.";
+    renderPartnersTable();
+    banner.textContent = "Terhubung ke Google Sheets — data katalog, stok, mitra, order & kas tersinkronisasi.";
   } catch (err) {
     banner.textContent = "Gagal sinkronisasi Google Sheets: " + err.message;
   }
@@ -1840,6 +2052,7 @@ function initApp() {
   bindPaymentEvents();
   bindBizProfileEvents();
   bindFinanceEvents();
+  bindMitraEvents();
   $("btnSync").addEventListener("click", syncFromSheets);
 
   applyBizProfileUI();
@@ -1847,11 +2060,13 @@ function initApp() {
   setDefaultDateTimeInputs();
   bindMoneyInputs();
   initTheme();
+  populatePartnerSelect();
   populateProdukSelect();
   renderCart();
   updateSummary();
   renderInventoryTab();
   renderFinanceTab();
+  renderPartnersTable();
   syncFromSheets();
 }
 
