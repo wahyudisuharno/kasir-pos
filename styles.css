@@ -97,7 +97,7 @@ a:hover {
 .app-header {
   background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
   color: #ffffff;
-  padding: 12px 16px;
+  padding: 14px 20px;
   box-shadow: var(--shadow-md);
   position: relative;
   z-index: 40;
@@ -110,14 +110,14 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
+  gap: 12px;
 }
 
 .brand-wrap {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  flex: 1 1 280px;
+  flex: 1 1 320px;
   min-width: 0;
 }
 
@@ -151,9 +151,10 @@ a:hover {
 }
 
 .brand-text h1,
+.brand-text h2,
 .brand-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.25;
   color: #ffffff;
@@ -971,6 +972,12 @@ tbody tr:hover {
    Responsive Breakpoints
    ========================================================================== */
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 @media (max-width: 960px) {
   .grid-2,
   .grid-2-equal {
@@ -982,13 +989,20 @@ tbody tr:hover {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .app-header {
     padding: 12px 14px;
   }
 
+  .header-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
   .brand-wrap {
-    flex: 1 1 100%;
+    width: 100%;
+    flex: none;
     align-items: center;
     gap: 10px;
   }
@@ -1001,6 +1015,7 @@ tbody tr:hover {
   }
 
   .brand-text h1,
+  .brand-text h2,
   .brand-title {
     font-size: 15.5px;
     line-height: 1.25;
@@ -1013,13 +1028,16 @@ tbody tr:hover {
 
   .header-actions {
     width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
     gap: 8px;
   }
 
   .header-actions .btn {
-    flex: 1 1 auto;
-    padding: 7px 10px;
+    flex: 1 1 0;
+    padding: 8px 10px;
     font-size: 12px;
+    white-space: nowrap;
   }
 
   .connection-banner {
