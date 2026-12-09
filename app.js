@@ -681,6 +681,64 @@ function getFilteredProdukByKategori() {
   return activeList.filter((p) => normCat(p.kategori) === normCat(cat));
 }
 
+function renderProductPickerList() {
+  const filtered = getFilteredProdukByKategori();
+  const listEl = $("productPickerList");
+  const triggerBtn = $("btnToggleProductPicker");
+  const nameEl = $("pickerSelectedName");
+  const priceEl = $("pickerSelectedPrice");
+  if (!listEl || !triggerBtn) return;
+
+  if (filtered.length === 0) {
+    const cat = $("kategoriFilter").value;
+    triggerBtn.disabled = true;
+    nameEl.textContent = `Belum ada produk (${cat})`;
+    priceEl.textContent = "Rp 0";
+    listEl.innerHTML = `<div class="empty-cell">Belum ada produk di kategori ${cat}</div>`;
+    return;
+  }
+
+  triggerBtn.disabled = false;
+  const currentId = $("produkSelect").value;
+  const selected = filtered.find((p) => p.id_produk === currentId) || filtered[0];
+  $("produkSelect").value = selected.id_produk;
+
+  const selUnit = getUnitLabel(selected.tipe_hitung);
+  nameEl.textContent = selected.nama_produk;
+  priceEl.textContent = `${fmtRp(selected.harga_dasar)}/${selUnit}`;
+
+  const kw = ($("produkSearchInput")?.value || "").trim().toLowerCase();
+  const searched = kw
+    ? filtered.filter((p) =>
+        String(p.nama_produk || "").toLowerCase().includes(kw)
+        || String(p.kategori || "").toLowerCase().includes(kw)
+      )
+    : filtered;
+
+  if (searched.length === 0) {
+    listEl.innerHTML = '<div class="empty-cell">Produk tidak ditemukan</div>';
+    return;
+  }
+
+  listEl.innerHTML = searched.map((p) => {
+    const unit = getUnitLabel(p.tipe_hitung);
+    const partner = getPartnerById(p.id_mitra);
+    const subParts = [formatCategoryLabel(p.kategori)];
+    if (partner) subParts.push(`Mitra: ${partner.nama_mitra}`);
+    const isActive = p.id_produk === selected.id_produk ? "active" : "";
+
+    return `
+      <button type="button" class="picker-option ${isActive}" data-prod-id="${p.id_produk}">
+        <span class="picker-option-info">
+          <span class="picker-option-name">${p.nama_produk}</span>
+          <span class="picker-option-sub">${subParts.join(" • ")}</span>
+        </span>
+        <span class="picker-option-price">${fmtRp(p.harga_dasar)}/${unit}</span>
+      </button>
+    `;
+  }).join("");
+}
+
 function populateProdukSelect() {
   const cat = $("kategoriFilter").value;
   const sel = $("produkSelect");
@@ -696,17 +754,60 @@ function populateProdukSelect() {
     setMoneyInput("hargaOverride", 0);
     $("itemCalcDesc").textContent = `Tidak ada layanan/produk untuk kategori ${cat}`;
     $("itemCalcTotal").textContent = "Rp 0";
+    renderProductPickerList();
     return;
   }
 
   sel.disabled = false;
   $("btnAddItem").disabled = false;
+  const prevVal = sel.value;
   sel.innerHTML = filtered.map((p) => {
     const unit = getUnitLabel(p.tipe_hitung);
     return `<option value="${p.id_produk}">${p.nama_produk} • ${fmtRp(p.harga_dasar)}/${unit}</option>`;
   }).join("");
 
+  if (prevVal && filtered.some((p) => p.id_produk === prevVal)) {
+    sel.value = prevVal;
+  }
+
+  renderProductPickerList();
   syncSelectedProductFields();
+}
+
+function bindProductPickerEvents() {
+  const triggerBtn = $("btnToggleProductPicker");
+  const panel = $("productPickerPanel");
+  const searchInput = $("produkSearchInput");
+  const listEl = $("productPickerList");
+  if (!triggerBtn || !panel || !listEl) return;
+
+  triggerBtn.addEventListener("click", () => {
+    const willOpen = panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !willOpen);
+    if (willOpen && searchInput) {
+      searchInput.value = "";
+      renderProductPickerList();
+      setTimeout(() => searchInput.focus(), 50);
+    }
+  });
+
+  searchInput?.addEventListener("input", renderProductPickerList);
+
+  listEl.addEventListener("click", (e) => {
+    const optBtn = e.target.closest(".picker-option");
+    if (!optBtn) return;
+    const prodId = optBtn.getAttribute("data-prod-id");
+    $("produkSelect").value = prodId;
+    panel.classList.add("hidden");
+    renderProductPickerList();
+    syncSelectedProductFields();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#productPicker")) {
+      panel.classList.add("hidden");
+    }
+  });
 }
 
 function getSelectedProduct() {

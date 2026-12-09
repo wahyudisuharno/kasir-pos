@@ -70,9 +70,25 @@
               </select>
             </div>
             <div class="field">
-              <label for="produkSelect">Pilih Layanan / Produk</label>
-              <select id="produkSelect"></select>
+            <label for="produkSearchInput">Layanan / Produk</label>
+            <div class="product-picker" id="productPicker">
+              <button type="button" class="product-picker-trigger" id="btnToggleProductPicker">
+                <span class="picker-main" id="pickerSelectedName">Pilih layanan / produk...</span>
+                <span class="picker-meta" id="pickerSelectedPrice">Rp 0</span>
+              </button>
+              <div class="product-picker-panel hidden" id="productPickerPanel">
+                <input
+                  type="search"
+                  id="produkSearchInput"
+                  class="picker-search-input"
+                  placeholder="Ketik nama produk (mis. Amplop, Kalender, Mug)..."
+                  autocomplete="off"
+                />
+                <div class="product-picker-list" id="productPickerList"></div>
+              </div>
+              <select id="produkSelect" class="hidden" aria-hidden="true"></select>
             </div>
+          </div>
           </div>
 
           <div id="bannerDimsBox" class="form-grid hidden">

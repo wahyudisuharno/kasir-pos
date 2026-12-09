@@ -719,6 +719,134 @@ th {
   margin-bottom: 12px;
 }
 
+.product-picker {
+  position: relative;
+}
+
+.product-picker-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d6d3d1);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  color: var(--text, #1c1917);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.product-picker-trigger .picker-main {
+  font-weight: 600;
+  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-picker-trigger .picker-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary, #c2410c);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.product-picker-panel {
+  margin-top: 6px;
+  border: 1px solid var(--border, #d6d3d1);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  z-index: 40;
+}
+
+.picker-search-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border, #e7e5e4);
+  border-radius: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: transparent;
+  color: inherit;
+}
+
+.product-picker-list {
+  max-height: 250px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.picker-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border, #f5f5f4);
+  background: transparent;
+  color: var(--text, #1c1917);
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-option:last-child {
+  border-bottom: none;
+}
+
+.picker-option.active {
+  background: rgba(234, 88, 12, 0.12);
+}
+
+.picker-option-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-option-name {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.picker-option-sub {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.picker-option-price {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary, #c2410c);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .product-picker-trigger {
+    padding: 9px 10px;
+    font-size: 13.5px;
+  }
+  .picker-option {
+    padding: 8px 10px;
+  }
+  .picker-option-name {
+    font-size: 13px;
+  }
+}
+
 #notaModal {
   position: fixed;
   inset: 0;
@@ -933,6 +1061,9 @@ th {
     padding: 0 !important;
   }
 }
+
+
+
 
 /* Kunci lebar penuh & cegah luapan horizontal pada kartu katalog */
 #tab-inventory,
