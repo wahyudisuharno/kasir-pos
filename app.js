@@ -52,7 +52,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 25000,
     harga_grosir_min10: 22000,
     id_bahan_terkait: "BHN-FR280",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-002",
@@ -62,7 +63,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 35000,
     harga_grosir_min10: 32000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-003",
@@ -72,7 +74,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 4500,
     harga_grosir_min10: 3800,
     id_bahan_terkait: "BHN-AC260",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-004",
@@ -82,7 +85,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 18000,
     harga_grosir_min10: 15000,
     id_bahan_terkait: "BHN-MUG-01",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-005",
@@ -92,7 +96,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 45000,
     harga_grosir_min10: 40000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-006",
@@ -102,7 +107,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 55000,
     harga_grosir_min10: 48000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-007",
@@ -112,7 +118,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 180000,
     harga_grosir_min10: 165000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-008",
@@ -122,7 +129,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 110000,
     harga_grosir_min10: 95000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-009",
@@ -132,7 +140,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 45000,
     harga_grosir_min10: 40000,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   },
   {
     id_produk: "PRD-010",
@@ -142,7 +151,8 @@ const DEFAULT_KATALOG = [
     harga_dasar: 35000,
     harga_grosir_min10: 0,
     id_bahan_terkait: "",
-    id_mitra: ""
+    id_mitra: "",
+    aktif: true
   }
 ];
 
@@ -283,6 +293,38 @@ function formatCategoryLabel(rawCat) {
   if (!clean) return "Lainnya";
   const matched = KNOWN_CATEGORIES.find((k) => normCat(k) === normCat(clean));
   return matched || clean;
+}
+
+function normalizeClientKatalogItem(raw) {
+  const colH = String(raw.id_mitra ?? "").trim();
+  const colI = String(raw.aktif ?? "").trim();
+  const isBoolStr = (v) => /^(true|false|1|0|ya|aktif)$/i.test(v);
+
+  let idMitra = colH;
+  let aktifRaw = colI;
+
+  // Kompatibilitas jika baris lama di Sheet masih 8 kolom (TRUE di kolom H dan kolom I kosong)
+  if (colI === "" && isBoolStr(colH)) {
+    idMitra = "";
+    aktifRaw = colH;
+  }
+
+  const isAktif = aktifRaw === ""
+    ? true
+    : /^(true|1|ya|aktif)$/i.test(aktifRaw);
+
+  return {
+    ...raw,
+    id_produk: String(raw.id_produk || "").trim(),
+    kategori: formatCategoryLabel(raw.kategori),
+    nama_produk: String(raw.nama_produk || "").trim(),
+    tipe_hitung: String(raw.tipe_hitung || "QTY_SATUAN").trim().toUpperCase(),
+    harga_dasar: Number(raw.harga_dasar || 0),
+    harga_grosir_min10: Number(raw.harga_grosir_min10 || 0),
+    id_bahan_terkait: String(raw.id_bahan_terkait || "").trim(),
+    id_mitra: idMitra,
+    aktif: isAktif
+  };
 }
 
 function sanitizeFilePart(str, fallback = "") {
@@ -625,6 +667,7 @@ window.deleteMitra = async function (idMitra) {
   populatePartnerSelect($("katMitraId")?.value || "");
   renderPartnersTable();
   renderInventoryTab();
+  renderProductPickerList();
 
   try {
     await postApi({ action: "deletePartner", id_mitra: idMitra });
@@ -663,6 +706,7 @@ function bindMitraEvents() {
     populatePartnerSelect($("katMitraId")?.value || "");
     renderPartnersTable();
     renderInventoryTab();
+    renderProductPickerList();
     resetMitraForm();
 
     try {
@@ -711,6 +755,7 @@ function renderProductPickerList() {
     ? filtered.filter((p) =>
         String(p.nama_produk || "").toLowerCase().includes(kw)
         || String(p.id_produk || "").toLowerCase().includes(kw)
+        || String(p.kategori || "").toLowerCase().includes(kw)
       )
     : filtered;
 
@@ -741,6 +786,41 @@ function renderProductPickerList() {
       </button>
     `;
   }).join("");
+}
+
+function populateProdukSelect() {
+  const cat = $("kategoriFilter").value;
+  const sel = $("produkSelect");
+  const filtered = getFilteredProdukByKategori();
+
+  if (filtered.length === 0) {
+    sel.innerHTML = `<option value="">-- Belum ada produk di kategori ${cat} --</option>`;
+    sel.disabled = true;
+    $("btnAddItem").disabled = true;
+    $("bannerDimsBox").classList.add("hidden");
+    $("qtyLabel").textContent = "Jumlah";
+    $("hargaLabel").textContent = "Harga Satuan (Rp)";
+    setMoneyInput("hargaOverride", 0);
+    $("itemCalcDesc").textContent = `Tidak ada layanan/produk untuk kategori ${cat}`;
+    $("itemCalcTotal").textContent = "Rp 0";
+    renderProductPickerList();
+    return;
+  }
+
+  sel.disabled = false;
+  $("btnAddItem").disabled = false;
+  const prevVal = sel.value;
+  sel.innerHTML = filtered.map((p) => {
+    const unit = getUnitLabel(p.tipe_hitung);
+    return `<option value="${p.id_produk}">${p.nama_produk} • ${fmtRp(p.harga_dasar)}/${unit}</option>`;
+  }).join("");
+
+  if (prevVal && filtered.some((p) => p.id_produk === prevVal)) {
+    sel.value = prevVal;
+  }
+
+  renderProductPickerList();
+  syncSelectedProductFields();
 }
 
 function bindProductPickerEvents() {
@@ -825,7 +905,7 @@ function renderCart() {
       <td>${item.spesifikasi_catatan}</td>
       <td>${item.qty} ${getUnitLabel(item.tipe_hitung)}</td>
       <td>${fmtRp(item.total_harga_item)}</td>
-      <td><button class="btn btn-sm" onclick="removeCartItem(${idx})">Hapus</button></td>
+      <td><button type="button" class="btn btn-sm" onclick="removeCartItem(${idx})">Hapus</button></td>
     </tr>
   `).join("");
 }
@@ -872,8 +952,14 @@ function deductLocalStock(items) {
 }
 
 function bindPosEvents() {
-  $("kategoriFilter").addEventListener("change", populateProdukSelect);
-  $("produkSelect").addEventListener("change", syncSelectedProductFields);
+  $("kategoriFilter").addEventListener("change", () => {
+    if ($("produkSearchInput")) $("produkSearchInput").value = "";
+    populateProdukSelect();
+  });
+  $("produkSelect").addEventListener("change", () => {
+    renderProductPickerList();
+    syncSelectedProductFields();
+  });
   $("qtyInput").addEventListener("input", () => {
     const prod = getSelectedProduct();
     const qty = Math.max(1, Number($("qtyInput").value || 1));
@@ -1202,7 +1288,7 @@ function renderOrdersTable() {
       `<option value="${st}" ${o.status_produksi === st ? "selected" : ""}>${st}</option>`
     ).join("");
     const lunasiBtn = Number(o.sisa_tagihan) > 0
-      ? `<button class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">Lunasi</button>`
+      ? `<button type="button" class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">Lunasi</button>`
       : "";
 
     return `
@@ -1220,7 +1306,7 @@ function renderOrdersTable() {
           </select>
         </td>
         <td class="nowrap-cell">
-          <button class="btn btn-sm" onclick="reopenNota('${o.no_nota}')">Nota & WA</button>
+          <button type="button" class="btn btn-sm" onclick="reopenNota('${o.no_nota}')">Nota & WA</button>
           ${lunasiBtn}
         </td>
       </tr>
@@ -1322,7 +1408,7 @@ function renderInventoryTab() {
           </td>
           <td><span class="badge">${p.tipe_hitung}</span></td>
           <td>${fmtRp(p.harga_dasar)} / ${getUnitLabel(p.tipe_hitung)}</td>
-          <td><button class="btn btn-sm" onclick="editKatalog('${p.id_produk}')">Edit</button></td>
+          <td><button type="button" class="btn btn-sm" onclick="editKatalog('${p.id_produk}')">Edit</button></td>
         </tr>
       `;
     }).join("");
@@ -1361,9 +1447,9 @@ function renderInventoryTab() {
         <td><strong>${cur}</strong> / ${min} ${s.satuan_stok}</td>
         <td><span class="badge ${stClass}">${stLabel}</span></td>
         <td class="nowrap-cell">
-          <button class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', -1)">-1</button>
-          <button class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 1)">+1</button>
-          <button class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 10)">+10</button>
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', -1)">-1</button>
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 1)">+1</button>
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 10)">+10</button>
         </td>
       </tr>
     `;
@@ -1785,7 +1871,7 @@ function renderFinanceTab() {
         </td>
         <td><strong class="kpi-warning">${fmtRp(o.sisa_tagihan)}</strong></td>
         <td>
-          <button class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">
+          <button type="button" class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">
             Lunasi
           </button>
         </td>
@@ -1878,7 +1964,9 @@ async function importFinanceJson(e) {
     );
     if (!ok) return;
 
-    if (Array.isArray(parsed.katalog)) state.katalog = parsed.katalog;
+    if (Array.isArray(parsed.katalog)) {
+      state.katalog = parsed.katalog.map(normalizeClientKatalogItem);
+    }
     if (Array.isArray(parsed.stok)) state.stok = parsed.stok;
     if (Array.isArray(parsed.partners)) {
       state.partners = parsed.partners;
@@ -1949,28 +2037,28 @@ function buildDefaultIconSvg() {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">',
     "<defs>",
     '<linearGradient id="kasirGrad" x1="0%" y1="0%" x2="100%" y2="100%">',
-    '<stop offset="0%" stop-color="#c2410c"/>',
-    '<stop offset="100%" stop-color="#ea580c"/>',
+    '<stop offset="0%" stop-color="#1d4ed8"/>',
+    '<stop offset="100%" stop-color="#2563eb"/>',
     "</linearGradient>",
     "</defs>",
     '<rect width="512" height="512" rx="112" fill="url(#kasirGrad)"/>',
     '<rect x="28" y="28" width="456" height="456" rx="92" fill="none"',
-    ' stroke="#ffedd5" stroke-opacity="0.35" stroke-width="6"/>',
+    ' stroke="#dbeafe" stroke-opacity="0.35" stroke-width="6"/>',
     '<path d="M176 92 h116 v64 h-116 z" fill="#ffffff"/>',
-    '<rect x="196" y="112" width="76" height="8" rx="4" fill="#ea580c"/>',
-    '<rect x="196" y="130" width="52" height="8" rx="4" fill="#fdba74"/>',
+    '<rect x="196" y="112" width="76" height="8" rx="4" fill="#2563eb"/>',
+    '<rect x="196" y="130" width="52" height="8" rx="4" fill="#93c5fd"/>',
     '<rect x="308" y="116" width="64" height="40" rx="8" fill="#ffffff"/>',
-    '<rect x="318" y="128" width="44" height="16" rx="4" fill="#1c1917"/>',
-    '<path d="M124 176 h264 l24 148 H100 Z" fill="#fff7ed"/>',
-    '<rect x="148" y="200" width="38" height="24" rx="6" fill="#ea580c"/>',
-    '<rect x="200" y="200" width="38" height="24" rx="6" fill="#ea580c"/>',
-    '<rect x="252" y="200" width="38" height="24" rx="6" fill="#ea580c"/>',
-    '<rect x="148" y="236" width="38" height="24" rx="6" fill="#ea580c"/>',
-    '<rect x="200" y="236" width="38" height="24" rx="6" fill="#ea580c"/>',
-    '<rect x="252" y="236" width="38" height="24" rx="6" fill="#ea580c"/>',
+    '<rect x="318" y="128" width="44" height="16" rx="4" fill="#0f172a"/>',
+    '<path d="M124 176 h264 l24 148 H100 Z" fill="#eff6ff"/>',
+    '<rect x="148" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="200" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="252" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="148" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="200" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="252" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
     '<rect x="310" y="200" width="54" height="60" rx="8" fill="#15803d"/>',
     '<rect x="100" y="336" width="312" height="68" rx="14" fill="#ffffff"/>',
-    '<rect x="224" y="362" width="64" height="16" rx="8" fill="#c2410c"/>',
+    '<rect x="224" y="362" width="64" height="16" rx="8" fill="#1d4ed8"/>',
     "</svg>"
   ].join("");
 }
@@ -2039,8 +2127,8 @@ async function setupPWA() {
     short_name: state.bizProfile.nama_usaha.slice(0, 15) || "POS Usaha",
     start_url: "./",
     display: "standalone",
-    background_color: "#fff7ed",
-    theme_color: "#c2410c",
+    background_color: "#f1f5f9",
+    theme_color: "#1d4ed8",
     icons: [
       { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
       { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -2064,7 +2152,10 @@ async function syncFromSheets() {
     const json = await res.json();
     if (!json.ok) throw new Error(json.error);
     if (Array.isArray(json.data.katalog) && json.data.katalog.length > 0) {
-      state.katalog = [...json.data.katalog].reverse();
+      state.katalog = json.data.katalog
+        .map(normalizeClientKatalogItem)
+        .filter((item) => item.aktif !== false)
+        .reverse();
     }
     if (Array.isArray(json.data.stok) && json.data.stok.length > 0) {
       state.stok = [...json.data.stok].reverse();
@@ -2098,6 +2189,7 @@ async function syncFromSheets() {
 function initApp() {
   bindTabsAndTheme();
   bindPosEvents();
+  bindProductPickerEvents();
   bindNotaEvents();
   bindInventoryEvents();
   bindPaymentEvents();
