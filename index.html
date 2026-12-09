@@ -4,883 +4,200 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1d4ed8" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Omah Oelin Digital Printing — POS &amp; Order</title>
   <link id="faviconSvgLink" rel="icon" type="image/svg+xml" href="" />
   <link id="appleIconLink" rel="apple-touch-icon" href="" />
   <link id="pwaManifestLink" rel="manifest" href="" />
-  <style>
-    :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --text-main: #0f172a;
-      --text-muted: #475569;
-      --border-color: #cbd5e1;
-      --accent: #2563eb;
-      --accent-dark: #1d4ed8;
-      --accent-soft: rgba(37, 99, 235, 0.12);
-      --success: #15803d;
-      --warning: #b45309;
-      --danger: #b91c1c;
-      --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-    }
-
-    html[data-theme="dark"] {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-alt: #1e293b;
-      --text-main: #f8fafc;
-      --text-muted: #cbd5e1;
-      --border-color: #334155;
-      --accent: #3b82f6;
-      --accent-dark: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.18);
-      --success: #4ade80;
-      --warning: #fbbf24;
-      --danger: #f87171;
-      --shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text-main);
-      line-height: 1.45;
-      padding-bottom: 36px;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .app-header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border-color);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-    }
-
-    .brand-box {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .logo-box {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #1d4ed8, #2563eb);
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 1rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-
-    .logo-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .brand-info {
-      min-width: 0;
-    }
-
-    .brand-title {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: var(--text-main);
-    }
-
-    .brand-sub {
-      margin: 2px 0 0;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .connection-banner {
-      background: var(--accent-soft);
-      color: var(--text-main);
-      border-bottom: 1px solid var(--border-color);
-      padding: 7px 16px;
-      font-size: 0.8rem;
-      text-align: center;
-    }
-
-    .nav-tabs {
-      display: flex;
-      gap: 6px;
-      padding: 10px 16px;
-      overflow-x: auto;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .tab-btn {
-      border: 1px solid var(--border-color);
-      background: var(--surface-alt);
-      color: var(--text-main);
-      padding: 8px 14px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .tab-btn.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 16px auto;
-      padding: 0 14px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 16px;
-      align-items: start;
-    }
-
-    .grid-equal {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      align-items: start;
-    }
-
-    @media (max-width: 860px) {
-      .grid-2,
-      .grid-equal {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 16px;
-    }
-
-    .card-title {
-      margin: 0 0 12px;
-      font-size: 1rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .field {
-      margin-bottom: 12px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 700;
-      margin-bottom: 5px;
-      color: var(--text-muted);
-    }
-
-    input[type="text"],
-    input[type="number"],
-    input[type="tel"],
-    input[type="search"],
-    input[type="date"],
-    input[type="month"],
-    input[type="datetime-local"],
-    select,
-    textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border-color);
-      border-radius: 9px;
-      background: var(--surface);
-      color: var(--text-main);
-      font-size: 0.9rem;
-      font-family: inherit;
-    }
-
-    input:focus,
-    select:focus,
-    textarea:focus {
-      outline: 2px solid var(--accent-soft);
-      border-color: var(--accent);
-    }
-
-    .form-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .form-row-3 {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-    }
-
-    @media (max-width: 540px) {
-      .form-row-2,
-      .form-row-3 {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 9px 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border-color);
-      background: var(--surface-alt);
-      color: var(--text-main);
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .btn-success {
-      background: #15803d;
-      border-color: #15803d;
-      color: #ffffff;
-    }
-
-    .btn-sm {
-      padding: 5px 9px;
-      font-size: 0.78rem;
-      border-radius: 7px;
-    }
-
-    .btn-block {
-      width: 100%;
-    }
-
-    .btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    /* Product Picker Ramah Layar HP */
-    .product-picker {
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      background: var(--surface-alt);
-      overflow: hidden;
-    }
-
-    .picker-selected-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .picker-main {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--text-main);
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .picker-meta {
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: var(--accent-dark);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .picker-search-input {
-      width: 100% !important;
-      border: none !important;
-      border-bottom: 1px solid var(--border-color) !important;
-      border-radius: 0 !important;
-      padding: 8px 12px !important;
-      font-size: 0.86rem !important;
-      background: var(--surface) !important;
-    }
-
-    .product-picker-list {
-      max-height: 230px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .picker-option {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 12px;
-      border: none;
-      border-bottom: 1px solid var(--border-color);
-      background: transparent;
-      color: var(--text-main);
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .picker-option:last-child {
-      border-bottom: none;
-    }
-
-    .picker-option.active {
-      background: var(--accent-soft);
-    }
-
-    .picker-option-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .picker-option-name {
-      display: block;
-      font-size: 0.86rem;
-      font-weight: 600;
-      line-height: 1.3;
-      overflow-wrap: anywhere;
-    }
-
-    .picker-option-sub {
-      display: block;
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .picker-option-price {
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--accent-dark);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .calc-preview-box {
-      background: var(--surface-alt);
-      border: 1px dashed var(--border-color);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.85rem;
-    }
-
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.85rem;
-    }
-
-    th,
-    td {
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border-color);
-      text-align: left;
-      vertical-align: top;
-    }
-
-    th {
-      background: var(--surface-alt);
-      font-weight: 700;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-
-    .empty-cell {
-      text-align: center;
-      color: var(--text-muted);
-      padding: 18px 10px;
-    }
-
-    .row-sub {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .nowrap-cell {
-      white-space: nowrap;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      background: var(--surface-alt);
-      border: 1px solid var(--border-color);
-      color: var(--text-main);
-    }
-
-    .badge.lunas,
-    .badge.aman {
-      background: rgba(21, 128, 61, 0.14);
-      color: var(--success);
-      border-color: rgba(21, 128, 61, 0.35);
-    }
-
-    .badge.dp,
-    .badge.menipis {
-      background: rgba(180, 83, 9, 0.14);
-      color: var(--warning);
-      border-color: rgba(180, 83, 9, 0.35);
-    }
-
-    .badge.habis {
-      background: rgba(185, 28, 28, 0.14);
-      color: var(--danger);
-      border-color: rgba(185, 28, 28, 0.35);
-    }
-
-    .summary-list {
-      border-top: 1px solid var(--border-color);
-      padding-top: 10px;
-      margin-top: 10px;
-    }
-
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 4px 0;
-      font-size: 0.88rem;
-    }
-
-    .summary-row.grand {
-      font-size: 1.05rem;
-      font-weight: 800;
-      border-top: 1px solid var(--border-color);
-      margin-top: 6px;
-      padding-top: 8px;
-      color: var(--accent-dark);
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    @media (max-width: 820px) {
-      .kpi-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 12px;
-    }
-
-    .kpi-label {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-
-    .kpi-value {
-      font-size: 1.15rem;
-      font-weight: 800;
-      margin: 4px 0;
-    }
-
-    .kpi-success {
-      color: var(--success);
-    }
-
-    .kpi-warning {
-      color: var(--warning);
-    }
-
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    /* Modal Nota & WA */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.65);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      z-index: 60;
-      overflow-y: auto;
-    }
-
-    .modal-card {
-      background: var(--surface);
-      color: var(--text-main);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      width: 100%;
-      max-width: 780px;
-      max-height: 92vh;
-      overflow-y: auto;
-      padding: 18px;
-    }
-
-    .nota-paper {
-      background: #ffffff;
-      color: #0f172a;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-
-    .nota-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      border-bottom: 2px solid #1d4ed8;
-      padding-bottom: 10px;
-      margin-bottom: 12px;
-    }
-
-    .nota-meta-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      font-size: 0.84rem;
-      margin-bottom: 12px;
-    }
-
-    .nota-payment-box {
-      margin-top: 10px;
-      padding: 9px 11px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      font-size: 0.82rem;
-    }
-
-    .nota-payment-list {
-      white-space: pre-line;
-      margin-top: 4px;
-      font-weight: 600;
-    }
-
-    .wa-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-
-    .wa-pill {
-      border: 1px solid var(--border-color);
-      background: var(--surface-alt);
-      color: var(--text-main);
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .wa-pill.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #notaPrintArea,
-      #notaPrintArea * {
-        visibility: visible;
-      }
-      #notaPrintArea {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        border: none;
-        box-shadow: none;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css?v=20261210" />
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand-box">
-      <div class="logo-box" id="headerLogoBox">OO</div>
-      <div class="brand-info">
-        <h1 class="brand-title" id="headerBusinessName">Omah Oelin Digital Printing</h1>
-        <p class="brand-sub" id="headerBusinessAddress">
-          Kitren, RT.23/RW.05, 593, Prenggan, Kec. Kotagede, Yogyakarta 55172
-        </p>
-        <p class="brand-sub hidden" id="headerBusinessPhone"></p>
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div id="headerLogoBox" class="logo-box">OO</div>
+        <div class="brand-text">
+          <h1 id="headerBusinessName" class="brand-title">Omah Oelin Digital Printing</h1>
+          <p id="headerBusinessAddress" class="brand-sub">Kitren, RT.23/RW.05, 593, Prenggan, Kec. Kotagede, Yogyakarta 55172</p>
+          <p id="headerBusinessPhone" class="brand-sub hidden"></p>
+        </div>
       </div>
-    </div>
-    <div class="header-actions">
-      <button type="button" class="btn btn-sm hidden" id="btnInstallApp">Install Aplikasi</button>
-      <button type="button" class="btn btn-sm btn-primary" id="btnSync">Sinkron Sheets</button>
-      <button type="button" class="btn btn-sm" id="btnTheme">Mode Gelap</button>
+      <div class="header-actions">
+        <button type="button" id="btnInstallApp" class="btn btn-install hidden">Install Aplikasi</button>
+        <button type="button" id="btnSync" class="btn">Sinkron Sheets</button>
+        <button type="button" id="btnTheme" class="btn">Mode Gelap</button>
+      </div>
     </div>
   </header>
 
-  <div class="connection-banner" id="connectionBanner">
-    Menyiapkan aplikasi POS...
+  <div id="connectionBanner" class="connection-banner no-print">
+    Menghubungkan ke Google Sheets...
   </div>
 
-  <nav class="nav-tabs" aria-label="Menu Utama">
-    <button type="button" class="tab-btn active" data-tab="pos">Kasir &amp; Order</button>
-    <button type="button" class="tab-btn" data-tab="orders">Daftar Order &amp; Produksi</button>
-    <button type="button" class="tab-btn" data-tab="inventory">Katalog &amp; Stok</button>
-    <button type="button" class="tab-btn" data-tab="finance">Keuangan &amp; Kas</button>
-    <button type="button" class="tab-btn" data-tab="partners">Mitra Produksi</button>
+  <nav class="nav-tabs no-print" aria-label="Menu Utama">
+    <div class="nav-tabs-inner">
+      <button type="button" class="tab-btn active" data-tab="pos">Kasir &amp; Order</button>
+      <button type="button" class="tab-btn" data-tab="orders">Daftar Order &amp; Produksi</button>
+      <button type="button" class="tab-btn" data-tab="inventory">Katalog &amp; Stok</button>
+      <button type="button" class="tab-btn" data-tab="finance">Keuangan &amp; Kas</button>
+      <button type="button" class="tab-btn" data-tab="partners">Mitra Produksi</button>
+    </div>
   </nav>
 
-  <main class="container">
+  <main class="container no-print">
     <!-- TAB 1: KASIR & ORDER -->
-    <section id="tab-pos">
-      <div class="grid-2">
-        <div class="card">
-          <h2 class="card-title">Pilih Layanan / Produk</h2>
+    <section id="tab-pos" class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h2>Pilih Layanan / Produk</h2>
+        </div>
 
-          <div class="field">
-            <label for="kategoriFilter">Kategori Layanan</label>
-            <select id="kategoriFilter">
-              <option value="ALL">Semua Kategori</option>
-              <option value="Banner">Banner</option>
-              <option value="Cetak A3">Cetak A3</option>
-              <option value="Merchandise">Merchandise</option>
-              <option value="Kalender">Kalender</option>
-              <option value="Stationery">Stationery</option>
-              <option value="Jasa">Jasa</option>
+        <div class="form-group">
+          <label for="kategoriFilter">Kategori Layanan</label>
+          <select id="kategoriFilter">
+            <option value="ALL">Semua Kategori</option>
+            <option value="Banner">Banner</option>
+            <option value="Cetak A3">Cetak A3</option>
+            <option value="Merchandise">Merchandise</option>
+            <option value="Kalender">Kalender</option>
+            <option value="Stationery">Stationery</option>
+            <option value="Jasa">Jasa</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="produkSearchInput">Layanan / Produk (sesuai kategori terpilih)</label>
+          <select id="produkSelect" class="hidden" aria-hidden="true"></select>
+          <div class="product-picker-box">
+            <div class="picker-selected-bar">
+              <span id="pickerSelectedName" class="picker-selected-name">Banner Frontlite 280gr</span>
+              <span id="pickerSelectedPrice" class="picker-selected-price">Rp 25.000/m²</span>
+            </div>
+            <div class="picker-search-wrap">
+              <input type="search" id="produkSearchInput" placeholder="Cari di kategori ini..." />
+            </div>
+            <div id="productPickerList" class="product-picker-list" role="listbox" aria-label="Daftar Layanan"></div>
+          </div>
+        </div>
+
+        <div id="bannerDimsBox" class="form-grid">
+          <div class="form-group">
+            <label for="panjangCm">Panjang (cm)</label>
+            <input type="number" id="panjangCm" min="1" value="100" />
+          </div>
+          <div class="form-group">
+            <label for="lebarCm">Lebar (cm)</label>
+            <input type="number" id="lebarCm" min="1" value="100" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label id="qtyLabel" for="qtyInput">Jumlah (m²)</label>
+            <input type="number" id="qtyInput" min="1" value="1" />
+          </div>
+          <div class="form-group">
+            <label id="hargaLabel" for="hargaOverride">Harga per m² (Rp)</label>
+            <input type="text" id="hargaOverride" class="money-input" inputmode="numeric" value="25.000" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="spesifikasiInput">Catatan Spesifikasi / Finishing</label>
+          <input type="text" id="spesifikasiInput" placeholder="Contoh: Mata ayam 4 sudut, laminasi doff, nama acara..." />
+        </div>
+
+        <div class="calc-preview-box">
+          <span id="itemCalcDesc" class="calc-desc">100x100 cm (1,00 m² bayar) × 1 × Rp 25.000</span>
+          <span id="itemCalcTotal" class="calc-total">Rp 25.000</span>
+        </div>
+
+        <button type="button" id="btnAddItem" class="btn btn-primary btn-block">+ Tambah ke Nota</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Keranjang &amp; Checkout</h2>
+          <button type="button" id="btnClearCart" class="btn btn-sm">Kosongkan</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Spek</th>
+                <th>Qty</th>
+                <th>Total</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="cartBody">
+              <tr><td colspan="5" class="empty-cell">Belum ada item ditambahkan</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-grid" style="margin-top: 14px;">
+          <div class="form-group">
+            <label for="namaPelanggan">Nama Pelanggan *</label>
+            <input type="text" id="namaPelanggan" placeholder="Nama pemesan / instansi" />
+          </div>
+          <div class="form-group">
+            <label for="noWa">No. WhatsApp</label>
+            <input type="tel" id="noWa" placeholder="0812xxxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label for="deadlineInput">Target Selesai / Deadline</label>
+            <input type="datetime-local" id="deadlineInput" />
+          </div>
+          <div class="form-group">
+            <label for="metodeBayar">Metode Pembayaran</label>
+            <select id="metodeBayar">
+              <option value="Tunai">Tunai</option>
+              <option value="QRIS">QRIS</option>
+              <option value="Transfer Bank">Transfer Bank</option>
             </select>
           </div>
-
-          <div class="field">
-            <label for="produkSearchInput">Layanan / Produk (sesuai kategori terpilih)</label>
-            <div class="product-picker" id="productPicker">
-              <div class="picker-selected-bar">
-                <span class="picker-main" id="pickerSelectedName">Pilih layanan / produk...</span>
-                <span class="picker-meta" id="pickerSelectedPrice">Rp 0</span>
-              </div>
-              <input
-                type="search"
-                id="produkSearchInput"
-                class="picker-search-input"
-                placeholder="Cari di kategori ini..."
-                autocomplete="off"
-              />
-              <div class="product-picker-list" id="productPickerList"></div>
-              <select id="produkSelect" class="hidden" aria-hidden="true"></select>
-            </div>
-          </div>
-
-          <div id="bannerDimsBox" class="form-row-2 hidden">
-            <div class="field">
-              <label for="panjangCm">Panjang (cm)</label>
-              <input type="number" id="panjangCm" value="100" min="1" />
-            </div>
-            <div class="field">
-              <label for="lebarCm">Lebar (cm)</label>
-              <input type="number" id="lebarCm" value="100" min="1" />
-            </div>
-          </div>
-
-          <div class="form-row-2">
-            <div class="field">
-              <label for="qtyInput" id="qtyLabel">Jumlah (pcs)</label>
-              <input type="number" id="qtyInput" value="1" min="1" />
-            </div>
-            <div class="field">
-              <label for="hargaOverride" id="hargaLabel">Harga per pcs (Rp)</label>
-              <input type="text" id="hargaOverride" class="money-input" inputmode="numeric" value="0" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="spesifikasiInput">Spesifikasi / Catatan Finishing</label>
-            <input type="text" id="spesifikasiInput" placeholder="Contoh: Mata ayam 4 sudut, laminasi glossy, file siap cetak" />
-          </div>
-
-          <div class="calc-preview-box">
-            <span id="itemCalcDesc">1 pcs × Rp 0</span>
-            <strong id="itemCalcTotal">Rp 0</strong>
-          </div>
-
-          <button type="button" class="btn btn-primary btn-block" id="btnAddItem">+ Tambah ke Nota</button>
         </div>
 
-        <div class="card">
-          <h2 class="card-title">
-            <span>Keranjang &amp; Checkout</span>
-            <button type="button" class="btn btn-sm" id="btnClearCart">Kosongkan</button>
-          </h2>
-
-          <div class="table-wrap" style="margin-bottom: 12px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Spek</th>
-                  <th>Qty</th>
-                  <th>Total</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="cartBody">
-                <tr>
-                  <td colspan="5" class="empty-cell">Belum ada item ditambahkan</td>
-                </tr>
-              </tbody>
-            </table>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="biayaDesain">Biaya Desain (Rp)</label>
+            <input type="text" id="biayaDesain" class="money-input" inputmode="numeric" value="0" />
           </div>
-
-          <div class="form-row-2">
-            <div class="field">
-              <label for="namaPelanggan">Nama Pelanggan *</label>
-              <input type="text" id="namaPelanggan" placeholder="Nama pemesan / instansi" />
-            </div>
-            <div class="field">
-              <label for="noWa">No. WhatsApp</label>
-              <input type="tel" id="noWa" placeholder="0812xxxxxxxx" />
-            </div>
+          <div class="form-group">
+            <label for="diskonInput">Diskon (Rp)</label>
+            <input type="text" id="diskonInput" class="money-input" inputmode="numeric" value="0" />
           </div>
-
-          <div class="form-row-2">
-            <div class="field">
-              <label for="deadlineInput">Target Selesai / Deadline</label>
-              <input type="datetime-local" id="deadlineInput" />
-            </div>
-            <div class="field">
-              <label for="metodeBayar">Metode Pembayaran</label>
-              <select id="metodeBayar">
-                <option value="Tunai">Tunai</option>
-                <option value="QRIS">QRIS</option>
-                <option value="Transfer Bank">Transfer Bank</option>
-              </select>
-            </div>
+          <div class="form-group">
+            <label for="nominalBayar">DP / Bayar (Rp)</label>
+            <input type="text" id="nominalBayar" class="money-input" inputmode="numeric" value="0" />
           </div>
-
-          <div class="form-row-3">
-            <div class="field">
-              <label for="biayaDesain">Biaya Desain (Rp)</label>
-              <input type="text" id="biayaDesain" class="money-input" inputmode="numeric" value="0" />
-            </div>
-            <div class="field">
-              <label for="diskonInput">Diskon (Rp)</label>
-              <input type="text" id="diskonInput" class="money-input" inputmode="numeric" value="0" />
-            </div>
-            <div class="field">
-              <label for="nominalBayar">DP / Bayar (Rp)</label>
-              <input type="text" id="nominalBayar" class="money-input" inputmode="numeric" value="0" />
-            </div>
-          </div>
-
-          <div class="summary-list">
-            <div class="summary-row"><span>Subtotal</span><strong id="sumSubtotal">Rp 0</strong></div>
-            <div class="summary-row"><span>Biaya Desain</span><span id="sumDesain">Rp 0</span></div>
-            <div class="summary-row"><span>Diskon</span><span id="sumDiskon">- Rp 0</span></div>
-            <div class="summary-row grand"><span>Grand Total</span><span id="sumGrandTotal">Rp 0</span></div>
-            <div class="summary-row"><span>Dibayar</span><strong id="sumBayar">Rp 0</strong></div>
-            <div class="summary-row"><span>Sisa Tagihan</span><strong id="sumSisa">Rp 0</strong></div>
-          </div>
-
-          <button type="button" class="btn btn-success btn-block" id="btnSaveOrder" style="margin-top: 12px;">
-            Simpan Order &amp; Cetak Nota
-          </button>
         </div>
+
+        <div class="summary-box">
+          <div class="sum-row"><span>Subtotal</span><strong id="sumSubtotal">Rp 0</strong></div>
+          <div class="sum-row"><span>Biaya Desain</span><span id="sumDesain">Rp 0</span></div>
+          <div class="sum-row"><span>Diskon</span><span id="sumDiskon">- Rp 0</span></div>
+          <div class="sum-row grand"><span>Grand Total</span><span id="sumGrandTotal">Rp 0</span></div>
+          <div class="sum-row"><span>Dibayar</span><strong id="sumBayar">Rp 0</strong></div>
+          <div class="sum-row sisa"><span>Sisa Tagihan</span><span id="sumSisa">Rp 0</span></div>
+        </div>
+
+        <button type="button" id="btnSaveOrder" class="btn btn-primary btn-block" style="margin-top: 12px;">
+          Simpan Order &amp; Cetak Nota
+        </button>
       </div>
     </section>
 
     <!-- TAB 2: DAFTAR ORDER & PRODUKSI -->
     <section id="tab-orders" class="hidden">
       <div class="card">
-        <div class="card-title">
-          <span>Daftar Order &amp; Status Produksi</span>
-          <input type="search" id="searchOrder" placeholder="Cari No. Nota atau Nama Pelanggan..." style="max-width: 280px;" />
+        <div class="card-header">
+          <h2>Daftar Order &amp; Status Produksi</h2>
+          <div style="min-width: 240px;">
+            <input type="search" id="searchOrder" placeholder="Cari no. nota atau nama pelanggan..." />
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -889,7 +206,7 @@
                 <th>No. Nota</th>
                 <th>Pelanggan</th>
                 <th>Total &amp; Sisa</th>
-                <th>Bayar</th>
+                <th>Pembayaran</th>
                 <th>Status Produksi</th>
                 <th>Aksi</th>
               </tr>
@@ -903,154 +220,148 @@
     </section>
 
     <!-- TAB 3: KATALOG & STOK -->
-    <section id="tab-inventory" class="hidden">
-      <div class="grid-equal">
-        <div class="card">
-          <h2 class="card-title">Tambah / Edit Katalog Produk</h2>
-          <form id="formKatalog">
-            <input type="hidden" id="katIdProduk" />
-            <div class="form-row-2">
-              <div class="field">
-                <label for="katKategori">Kategori</label>
-                <select id="katKategori">
-                  <option value="Banner">Banner</option>
-                  <option value="Cetak A3">Cetak A3</option>
-                  <option value="Merchandise">Merchandise</option>
-                  <option value="Kalender">Kalender</option>
-                  <option value="Stationery">Stationery</option>
-                  <option value="Jasa">Jasa</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="katTipeHitung">Satuan Hitung</label>
-                <select id="katTipeHitung">
-                  <option value="QTY_SATUAN">QTY_SATUAN (pcs)</option>
-                  <option value="LUAS_M2">LUAS_M2 (m²)</option>
-                  <option value="LEMBAR">LEMBAR</option>
-                  <option value="PACK">PACK</option>
-                  <option value="BOX">BOX</option>
-                  <option value="PAKET">PAKET</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="katNama">Nama Produk / Layanan *</label>
-              <input type="text" id="katNama" required placeholder="Contoh: Kop Amplop PPL 90" />
-            </div>
-
-            <div class="form-row-2">
-              <div class="field">
-                <label for="katHargaDasar">Harga Dasar (Rp) *</label>
-                <input type="text" id="katHargaDasar" class="money-input" inputmode="numeric" value="15.000" required />
-              </div>
-              <div class="field">
-                <label for="katHargaGrosir">Harga Grosir Min. 10 (Rp)</label>
-                <input type="text" id="katHargaGrosir" class="money-input" inputmode="numeric" value="0" />
-              </div>
-            </div>
-
-            <div class="form-row-2">
-              <div class="field">
-                <label for="katIdBahan">ID Bahan Terkait (Opsional)</label>
-                <input type="text" id="katIdBahan" placeholder="Mis. BHN-FR280" />
-              </div>
-              <div class="field">
-                <label for="katMitraId">Mitra Produksi (Opsional)</label>
-                <select id="katMitraId">
-                  <option value="">-- Internal / Tanpa Mitra --</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="btn-group">
-              <button type="submit" class="btn btn-primary">Simpan Produk</button>
-              <button type="button" class="btn" id="btnResetKatalog">Reset Form</button>
-            </div>
-          </form>
-
-          <hr style="border: none; border-top: 1px solid var(--border-color); margin: 16px 0;" />
-
-          <div class="form-row-2" style="margin-bottom: 10px;">
-            <input type="search" id="searchKatalog" placeholder="Cari produk / mitra..." />
-            <select id="filterKatalogKategori">
-              <option value="ALL">Semua Kategori</option>
-              <option value="Banner">Banner</option>
-              <option value="Cetak A3">Cetak A3</option>
-              <option value="Merchandise">Merchandise</option>
-              <option value="Kalender">Kalender</option>
-              <option value="Stationery">Stationery</option>
-              <option value="Jasa">Jasa</option>
-            </select>
-          </div>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Produk</th>
-                  <th>Tipe</th>
-                  <th>Harga</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="katalogTableBody"></tbody>
-            </table>
-          </div>
-
-          <div class="pagination-bar">
-            <span id="katalogPageInfo">Hal 1/1</span>
-            <div class="btn-group">
-              <button type="button" class="btn btn-sm" id="btnPrevKatalogPage">Sebelumnya</button>
-              <button type="button" class="btn btn-sm" id="btnNextKatalogPage">Berikutnya</button>
-              <button type="button" class="btn btn-sm" id="btnToggleKatalogLimit">Tampilkan Semua</button>
-            </div>
-          </div>
+    <section id="tab-inventory" class="grid-2-equal hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Katalog Produk &amp; Jasa</h2>
         </div>
 
-        <div class="card">
-          <h2 class="card-title">Manajemen Stok Bahan</h2>
-          <form id="formTambahStok" style="margin-bottom: 14px;">
-            <div class="form-row-2">
-              <div class="field">
-                <label for="stokIdBahan">Kode Bahan *</label>
-                <input type="text" id="stokIdBahan" required placeholder="Mis. BHN-ART150" />
-              </div>
-              <div class="field">
-                <label for="stokSatuan">Satuan</label>
-                <input type="text" id="stokSatuan" placeholder="lembar / m2 / pcs" value="pcs" />
-              </div>
+        <form id="formKatalog">
+          <input type="hidden" id="katIdProduk" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="katKategori">Kategori</label>
+              <select id="katKategori">
+                <option value="Banner">Banner</option>
+                <option value="Cetak A3">Cetak A3</option>
+                <option value="Merchandise">Merchandise</option>
+                <option value="Kalender">Kalender</option>
+                <option value="Stationery">Stationery</option>
+                <option value="Jasa">Jasa</option>
+              </select>
             </div>
-            <div class="field">
-              <label for="stokNamaBahan">Nama Bahan *</label>
-              <input type="text" id="stokNamaBahan" required placeholder="Contoh: Kertas Art Paper 150gr" />
+            <div class="form-group">
+              <label for="katTipeHitung">Satuan / Tipe Hitung</label>
+              <select id="katTipeHitung">
+                <option value="LUAS_M2">LUAS_M2 (m²)</option>
+                <option value="QTY_SATUAN">QTY_SATUAN (pcs)</option>
+                <option value="LEMBAR">LEMBAR (lembar)</option>
+                <option value="PACK">PACK (pack)</option>
+                <option value="BOX">BOX (box)</option>
+                <option value="PAKET">PAKET (paket)</option>
+              </select>
             </div>
-            <div class="form-row-2">
-              <div class="field">
-                <label for="stokAwal">Stok Awal</label>
-                <input type="number" id="stokAwal" value="50" min="0" />
-              </div>
-              <div class="field">
-                <label for="stokMin">Batas Minimum</label>
-                <input type="number" id="stokMin" value="10" min="0" />
-              </div>
+            <div class="form-group span-2">
+              <label for="katNama">Nama Produk / Layanan *</label>
+              <input type="text" id="katNama" required placeholder="Contoh: Banner Frontlite 280gr" />
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">+ Tambah / Update Bahan</button>
-          </form>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bahan</th>
-                  <th>Stok / Min</th>
-                  <th>Status</th>
-                  <th>Koreksi</th>
-                </tr>
-              </thead>
-              <tbody id="stokTableBody"></tbody>
-            </table>
+            <div class="form-group">
+              <label for="katHargaDasar">Harga Dasar (Rp) *</label>
+              <input type="text" id="katHargaDasar" class="money-input" inputmode="numeric" value="15.000" required />
+            </div>
+            <div class="form-group">
+              <label for="katHargaGrosir">Harga Grosir Min. 10 (Rp)</label>
+              <input type="text" id="katHargaGrosir" class="money-input" inputmode="numeric" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="katIdBahan">ID Bahan Terkait (Opsional)</label>
+              <input type="text" id="katIdBahan" placeholder="Contoh: BHN-FR280" />
+            </div>
+            <div class="form-group">
+              <label for="katMitraId">Mitra Produksi (Opsional)</label>
+              <select id="katMitraId">
+                <option value="">-- Internal / Tanpa Mitra --</option>
+              </select>
+            </div>
           </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Simpan Produk</button>
+            <button type="button" id="btnResetKatalog" class="btn">Reset Form</button>
+          </div>
+        </form>
+
+        <h3 class="sub-heading">Daftar Katalog</h3>
+        <div class="form-grid" style="margin-bottom: 10px;">
+          <input type="search" id="searchKatalog" placeholder="Cari nama produk, kode, atau mitra..." />
+          <select id="filterKatalogKategori">
+            <option value="ALL">Semua Kategori</option>
+            <option value="Banner">Banner</option>
+            <option value="Cetak A3">Cetak A3</option>
+            <option value="Merchandise">Merchandise</option>
+            <option value="Kalender">Kalender</option>
+            <option value="Stationery">Stationery</option>
+            <option value="Jasa">Jasa</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Produk</th>
+                <th>Tipe</th>
+                <th>Harga</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="katalogTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="katalogPageInfo">Hal 1/1</span>
+          <div class="btn-row">
+            <button type="button" id="btnPrevKatalogPage" class="btn btn-sm">Sebelumnya</button>
+            <button type="button" id="btnNextKatalogPage" class="btn btn-sm">Berikutnya</button>
+            <button type="button" id="btnToggleKatalogLimit" class="btn btn-sm">Tampilkan Semua</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Stok Bahan Baku</h2>
+        </div>
+
+        <form id="formTambahStok">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="stokIdBahan">Kode Bahan *</label>
+              <input type="text" id="stokIdBahan" required placeholder="BHN-FR280" />
+            </div>
+            <div class="form-group">
+              <label for="stokSatuan">Satuan Stok *</label>
+              <input type="text" id="stokSatuan" required placeholder="m2 / lembar / pcs" />
+            </div>
+            <div class="form-group span-2">
+              <label for="stokNamaBahan">Nama Bahan *</label>
+              <input type="text" id="stokNamaBahan" required placeholder="Bahan Banner Frontlite 280gr" />
+            </div>
+            <div class="form-group">
+              <label for="stokAwal">Stok Saat Ini</label>
+              <input type="number" id="stokAwal" min="0" step="0.1" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="stokMin">Batas Minimum</label>
+              <input type="number" id="stokMin" min="0" step="0.1" value="10" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan / Update Bahan</button>
+        </form>
+
+        <h3 class="sub-heading">Monitoring Stok</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bahan</th>
+                <th>Stok / Min</th>
+                <th>Status</th>
+                <th>Koreksi</th>
+              </tr>
+            </thead>
+            <tbody id="stokTableBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1058,17 +369,17 @@
     <!-- TAB 4: KEUANGAN & KAS -->
     <section id="tab-finance" class="hidden">
       <div class="card">
-        <div class="card-title">
-          <span id="financeReportTitle">Rekap Keuangan &amp; Kas Harian</span>
-          <div class="btn-group">
+        <div class="card-header">
+          <h2 id="financeReportTitle">Rekap Keuangan &amp; Kas Harian</h2>
+          <div class="btn-row">
             <input type="month" id="filterBulanKas" style="width: auto;" />
             <input type="date" id="filterTanggalKas" style="width: auto;" />
-            <button type="button" class="btn btn-sm" id="btnResetTanggalKas">Hari Ini</button>
-            <button type="button" class="btn btn-sm" id="btnExportCsv">Export CSV</button>
-            <button type="button" class="btn btn-sm" id="btnExportJson">Backup JSON</button>
-            <label class="btn btn-sm" style="margin: 0;">
-              Restore JSON
-              <input type="file" id="importJsonFile" accept=".json" class="hidden" />
+            <button type="button" id="btnResetTanggalKas" class="btn btn-sm">Hari Ini</button>
+            <button type="button" id="btnExportCsv" class="btn btn-sm">Ekspor CSV</button>
+            <button type="button" id="btnExportJson" class="btn btn-sm">Backup JSON</button>
+            <label class="btn btn-sm" style="margin: 0; cursor: pointer;">
+              Pulihkan JSON
+              <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden" />
             </label>
           </div>
         </div>
@@ -1076,29 +387,29 @@
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label">Total Omzet</div>
-            <div class="kpi-value" id="kpiOmzet">Rp 0</div>
-            <div class="row-sub" id="kpiOrderCount">0 order tercatat</div>
+            <div id="kpiOmzet" class="kpi-value">Rp 0</div>
+            <div id="kpiOrderCount" class="kpi-sub">0 order tercatat</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Kas Masuk</div>
-            <div class="kpi-value kpi-success" id="kpiKasMasuk">Rp 0</div>
-            <div class="row-sub" id="kpiMetodeBreakdown">Tunai: Rp 0 • QRIS: Rp 0 • TF: Rp 0</div>
+            <div id="kpiKasMasuk" class="kpi-value kpi-success">Rp 0</div>
+            <div id="kpiMetodeBreakdown" class="kpi-sub">Tunai: Rp 0 • QRIS: Rp 0 • TF: Rp 0</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Sisa Piutang</div>
-            <div class="kpi-value kpi-warning" id="kpiPiutang">Rp 0</div>
-            <div class="row-sub" id="kpiPiutangCount">0 nota belum lunas</div>
+            <div id="kpiPiutang" class="kpi-value kpi-warning">Rp 0</div>
+            <div id="kpiPiutangCount" class="kpi-sub">0 nota belum lunas</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Rasio Tertagih</div>
-            <div class="kpi-value" id="kpiCollectionRate">0%</div>
-            <div class="row-sub">Kas masuk vs Omzet</div>
+            <div id="kpiCollectionRate" class="kpi-value">0%</div>
+            <div class="kpi-sub">Kas masuk dibanding omzet</div>
           </div>
         </div>
 
-        <div class="grid-equal">
+        <div class="grid-2-equal">
           <div>
-            <h3 class="card-title">Rekap Bulanan</h3>
+            <h3 class="sub-heading">Rekap Per Bulan</h3>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1114,9 +425,8 @@
               </table>
             </div>
           </div>
-
           <div>
-            <h3 class="card-title">Omzet per Kategori</h3>
+            <h3 class="sub-heading">Omzet Per Kategori</h3>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1132,79 +442,82 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="grid-equal">
-        <div class="card">
-          <h3 class="card-title">Log Kas Masuk &amp; Piutang Belum Lunas</h3>
-          <div class="table-wrap" style="margin-bottom: 14px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nota &amp; Waktu</th>
-                  <th>Jenis</th>
-                  <th>Metode</th>
-                  <th>Nominal</th>
-                </tr>
-              </thead>
-              <tbody id="kasLogBody"></tbody>
-            </table>
+        <div class="grid-2-equal" style="margin-top: 12px;">
+          <div>
+            <h3 class="sub-heading">Mutasi Kas Masuk</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nota &amp; Waktu</th>
+                    <th>Jenis</th>
+                    <th>Metode</th>
+                    <th>Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="kasLogBody"></tbody>
+              </table>
+            </div>
           </div>
-
-          <h4 style="margin: 10px 0 8px;">Daftar Piutang Pelanggan</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nota &amp; Pelanggan</th>
-                  <th>Sisa</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="piutangBody"></tbody>
-            </table>
+          <div>
+            <h3 class="sub-heading">Daftar Piutang Belum Lunas</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nota &amp; Pelanggan</th>
+                    <th>Sisa</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="piutangBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
+      </div>
 
+      <div class="grid-2-equal">
         <div class="card">
-          <h3 class="card-title">Rekening &amp; Kanal Pembayaran (Tampil di Nota &amp; WA)</h3>
-          <form id="formPaymentMethod" style="margin-bottom: 12px;">
+          <div class="card-header">
+            <h2>Rekening &amp; Kanal Pembayaran Nota</h2>
+          </div>
+          <form id="formPaymentMethod">
             <input type="hidden" id="payEditId" />
-            <div class="form-row-2">
-              <div class="field">
+            <div class="form-grid">
+              <div class="form-group">
                 <label for="payKanal">Bank / E-Wallet *</label>
-                <input type="text" id="payKanal" required placeholder="Mis. BRI / Mandiri / QRIS" />
+                <input type="text" id="payKanal" required placeholder="Contoh: BRI / Mandiri / QRIS" />
               </div>
-              <div class="field">
-                <label for="payNomor">No. Rekening / ID *</label>
-                <input type="text" id="payNomor" required placeholder="Nomor rekening atau keterangan QRIS" />
+              <div class="form-group">
+                <label for="payNomor">No. Rekening / Nomor *</label>
+                <input type="text" id="payNomor" required placeholder="Contoh: 1234-5678-9012" />
               </div>
-            </div>
-            <div class="form-row-2">
-              <div class="field">
+              <div class="form-group">
                 <label for="payAtasNama">Atas Nama</label>
-                <input type="text" id="payAtasNama" placeholder="Nama pemilik rekening" />
+                <input type="text" id="payAtasNama" placeholder="Contoh: Wahyudi Suharno" />
               </div>
-              <div class="field">
-                <label for="payAktif">Status</label>
+              <div class="form-group">
+                <label for="payAktif">Status Tampil di Nota</label>
                 <select id="payAktif">
-                  <option value="true">Aktif</option>
-                  <option value="false">Nonaktif</option>
+                  <option value="true">Aktif (Tampilkan)</option>
+                  <option value="false">Nonaktif (Sembunyikan)</option>
                 </select>
               </div>
             </div>
-            <div class="btn-group">
-              <button type="submit" class="btn btn-primary btn-sm">Simpan Rekening</button>
-              <button type="button" class="btn btn-sm" id="btnResetPaymentMethod">Reset</button>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Simpan Rekening</button>
+              <button type="button" id="btnResetPaymentMethod" class="btn">Reset</button>
             </div>
           </form>
 
-          <div class="table-wrap" style="margin-bottom: 16px;">
+          <div class="table-wrap" style="margin-top: 12px;">
             <table>
               <thead>
                 <tr>
                   <th>Kanal</th>
-                  <th>Nomor</th>
+                  <th>Nomor &amp; Atas Nama</th>
                   <th>Status</th>
                   <th>Aksi</th>
                 </tr>
@@ -1212,34 +525,41 @@
               <tbody id="paymentMethodsBody"></tbody>
             </table>
           </div>
+        </div>
 
-          <hr style="border: none; border-top: 1px solid var(--border-color); margin: 14px 0;" />
-
-          <h3 class="card-title">Identitas Usaha (Header &amp; Kop Nota)</h3>
+        <div class="card">
+          <div class="card-header">
+            <h2>Identitas Usaha &amp; Logo Nota</h2>
+          </div>
           <form id="formBusinessProfile">
-            <div class="field">
-              <label for="bizNameInput">Nama Usaha</label>
-              <input type="text" id="bizNameInput" required />
-            </div>
-            <div class="field">
-              <label for="bizAddressInput">Alamat Usaha</label>
-              <input type="text" id="bizAddressInput" required />
-            </div>
-            <div class="field">
-              <label for="bizPhoneInput">No. HP / WhatsApp Usaha</label>
-              <input type="text" id="bizPhoneInput" placeholder="0812xxxxxxxx" />
-            </div>
-            <div class="field">
-              <label for="bizLogoFile">Logo Usaha (Opsional)</label>
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <div class="logo-box" id="bizLogoPreviewThumb">OO</div>
+            <div class="biz-logo-preview-wrap">
+              <div id="bizLogoPreviewThumb" class="biz-logo-thumb">OO</div>
+              <div style="flex: 1;">
+                <label for="bizLogoFile" style="font-size: 12.5px; font-weight: 600; display: block; margin-bottom: 4px;">
+                  Logo Usaha (PNG/JPG)
+                </label>
                 <input type="file" id="bizLogoFile" accept="image/*" />
-                <button type="button" class="btn btn-sm" id="btnRemoveBizLogo">Hapus Logo</button>
+                <div class="btn-row" style="margin-top: 6px;">
+                  <button type="button" id="btnRemoveBizLogo" class="btn btn-sm">Hapus Logo</button>
+                </div>
               </div>
             </div>
-            <div class="btn-group">
-              <button type="submit" class="btn btn-primary btn-sm">Simpan Identitas</button>
-              <button type="button" class="btn btn-sm" id="btnResetBizProfile">Default</button>
+
+            <div class="form-group">
+              <label for="bizNameInput">Nama Usaha *</label>
+              <input type="text" id="bizNameInput" required />
+            </div>
+            <div class="form-group">
+              <label for="bizAddressInput">Alamat Usaha *</label>
+              <textarea id="bizAddressInput" rows="2" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="bizPhoneInput">No. HP / WhatsApp Usaha</label>
+              <input type="tel" id="bizPhoneInput" placeholder="0877-3821-5552" />
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Simpan Identitas</button>
+              <button type="button" id="btnResetBizProfile" class="btn">Reset Default</button>
             </div>
           </form>
         </div>
@@ -1247,62 +567,64 @@
     </section>
 
     <!-- TAB 5: MITRA PRODUKSI -->
-    <section id="tab-partners" class="hidden">
-      <div class="grid-equal">
-        <div class="card">
-          <h2 class="card-title">Tambah / Edit Mitra Produksi</h2>
-          <form id="formMitra">
-            <input type="hidden" id="mitraEditId" />
-            <div class="field">
-              <label for="mitraNama">Nama Mitra / Vendor *</label>
-              <input type="text" id="mitraNama" required placeholder="Contoh: Percetakan Offset Mitra" />
-            </div>
-            <div class="form-row-2">
-              <div class="field">
-                <label for="mitraNoWa">No. WhatsApp Mitra</label>
-                <input type="tel" id="mitraNoWa" placeholder="0812xxxxxxxx" />
-              </div>
-              <div class="field">
-                <label for="mitraAktif">Status</label>
-                <select id="mitraAktif">
-                  <option value="true">Aktif</option>
-                  <option value="false">Nonaktif</option>
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="mitraLayanan">Layanan yang Dikerjakan</label>
-              <input type="text" id="mitraLayanan" placeholder="Contoh: Amplop Kop, Kalender Meja, Offset" />
-            </div>
-            <div class="field">
-              <label for="mitraJamKerja">Jam Operasional Mitra</label>
-              <input type="text" id="mitraJamKerja" placeholder="Senin–Sabtu 08.00–17.00 WIB" />
-            </div>
-            <div class="btn-group">
-              <button type="submit" class="btn btn-primary">Simpan Mitra</button>
-              <button type="button" class="btn" id="btnResetMitra">Reset</button>
-            </div>
-          </form>
+    <section id="tab-partners" class="grid-2-equal hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Tambah / Edit Mitra Produksi</h2>
         </div>
+        <form id="formMitra">
+          <input type="hidden" id="mitraEditId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="mitraNama">Nama Mitra / Vendor *</label>
+              <input type="text" id="mitraNama" required placeholder="Contoh: Pincard Jogja" />
+            </div>
+            <div class="form-group">
+              <label for="mitraNoWa">No. WhatsApp Mitra</label>
+              <input type="tel" id="mitraNoWa" placeholder="0812xxxxxxxx" />
+            </div>
+            <div class="form-group span-2">
+              <label for="mitraLayanan">Layanan / Spesialisasi</label>
+              <input type="text" id="mitraLayanan" placeholder="Contoh: Amplop, Kalender, Cetak Offset" />
+            </div>
+            <div class="form-group">
+              <label for="mitraJamKerja">Jam Operasional</label>
+              <input type="text" id="mitraJamKerja" placeholder="Senin–Sabtu 08.00–21.00 WIB" />
+            </div>
+            <div class="form-group">
+              <label for="mitraAktif">Status Mitra</label>
+              <select id="mitraAktif">
+                <option value="true">Aktif</option>
+                <option value="false">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Simpan Mitra</button>
+            <button type="button" id="btnResetMitra" class="btn">Reset Form</button>
+          </div>
+        </form>
+      </div>
 
-        <div class="card">
-          <div class="card-title">
-            <span>Daftar Mitra Tersimpan</span>
-            <input type="search" id="searchMitra" placeholder="Cari mitra / layanan..." style="max-width: 240px;" />
+      <div class="card">
+        <div class="card-header">
+          <h2>Daftar Mitra Produksi</h2>
+          <div style="min-width: 210px;">
+            <input type="search" id="searchMitra" placeholder="Cari mitra atau layanan..." />
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Mitra &amp; Jam Kerja</th>
-                  <th>Layanan</th>
-                  <th>WhatsApp</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="mitraTableBody"></tbody>
-            </table>
-          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama Mitra</th>
+                <th>Layanan</th>
+                <th>WhatsApp</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="mitraTableBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1311,34 +633,36 @@
   <!-- MODAL NOTA & KIRIM WHATSAPP -->
   <div id="notaModal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div id="notaPrintArea" class="nota-paper">
+      <div class="card-header no-print">
+        <h2>Nota Transaksi &amp; Kirim WhatsApp</h2>
+        <div class="btn-row">
+          <button type="button" id="btnPrintNotaPdf" class="btn btn-primary btn-sm">Simpan PDF / Cetak</button>
+          <button type="button" id="btnCloseNota" class="btn btn-sm">Tutup</button>
+        </div>
+      </div>
+
+      <div id="notaSheet" class="nota-sheet">
         <div class="nota-header">
-          <div style="display: flex; gap: 10px; align-items: center;">
-            <div class="logo-box" id="notaLogoBox">OO</div>
+          <div class="nota-brand">
+            <div id="notaLogoBox" class="nota-logo">OO</div>
             <div>
-              <strong id="notaBusinessName" style="font-size: 1rem;">Omah Oelin Digital Printing</strong>
-              <div id="notaBusinessAddress" style="font-size: 0.78rem; color: #475569;">
-                Kitren, RT.23/RW.05, 593, Prenggan, Kec. Kotagede, Yogyakarta 55172
-              </div>
-              <div id="notaBusinessPhone" class="hidden" style="font-size: 0.78rem; color: #475569;"></div>
+              <h3 id="notaBusinessName">Omah Oelin Digital Printing</h3>
+              <p id="notaBusinessAddress">Kitren, RT.23/RW.05, 593, Prenggan, Kec. Kotagede, Yogyakarta 55172</p>
+              <p id="notaBusinessPhone" class="hidden"></p>
             </div>
           </div>
-          <div style="text-align: right; font-size: 0.82rem;">
-            <div><strong>NOTA ORDER</strong></div>
-            <div id="notaNomor">INV-000</div>
-            <div id="notaTanggal" style="color: #475569;">-</div>
+          <div style="text-align: right;">
+            <strong style="font-size: 15px; color: #1d4ed8;">INVOICE / NOTA ORDER</strong>
+            <div style="font-size: 12px; color: #475569;">No: <strong id="notaNomor">-</strong></div>
           </div>
         </div>
 
-        <div class="nota-meta-grid">
-          <div>
-            <div><strong>Pelanggan:</strong> <span id="notaPelanggan">-</span></div>
-            <div><strong>No. WA:</strong> <span id="notaWa">-</span></div>
-          </div>
-          <div style="text-align: right;">
-            <div><strong>Deadline:</strong> <span id="notaDeadline">-</span></div>
-            <div><strong>Status Bayar:</strong> <span id="notaStatusBayar">-</span></div>
-          </div>
+        <div class="nota-meta">
+          <div>Pelanggan: <strong id="notaPelanggan">-</strong></div>
+          <div>Tanggal Order: <strong id="notaTanggal">-</strong></div>
+          <div>No. WhatsApp: <strong id="notaWa">-</strong></div>
+          <div>Target Selesai: <strong id="notaDeadline">-</strong></div>
+          <div>Status Bayar: <strong id="notaStatusBayar">-</strong></div>
         </div>
 
         <table>
@@ -1353,40 +677,37 @@
           <tbody id="notaItemsBody"></tbody>
         </table>
 
-        <div style="margin-top: 10px; max-width: 290px; margin-left: auto; font-size: 0.84rem;">
-          <div class="summary-row"><span>Subtotal</span><strong id="notaSubtotal">Rp 0</strong></div>
-          <div class="summary-row"><span>Biaya Desain</span><span id="notaDesain">Rp 0</span></div>
-          <div class="summary-row"><span>Diskon</span><span id="notaDiskon">- Rp 0</span></div>
-          <div class="summary-row grand"><span>Grand Total</span><span id="notaGrandTotal">Rp 0</span></div>
-          <div class="summary-row"><span>Dibayar</span><strong id="notaBayar">Rp 0</strong></div>
-          <div class="summary-row"><span>Sisa Tagihan</span><strong id="notaSisa">Rp 0</strong></div>
+        <div class="nota-totals">
+          <div class="sum-row"><span>Subtotal</span><strong id="notaSubtotal">Rp 0</strong></div>
+          <div class="sum-row"><span>Biaya Desain</span><span id="notaDesain">Rp 0</span></div>
+          <div class="sum-row"><span>Diskon</span><span id="notaDiskon">- Rp 0</span></div>
+          <div class="sum-row grand"><span>Grand Total</span><span id="notaGrandTotal">Rp 0</span></div>
+          <div class="sum-row"><span>Dibayar</span><strong id="notaBayar">Rp 0</strong></div>
+          <div class="sum-row sisa"><span>Sisa Tagihan</span><span id="notaSisa">Rp 0</span></div>
         </div>
 
         <div id="notaPaymentBox" class="nota-payment-box">
-          <strong>Info Pembayaran / Rekening:</strong>
+          <strong>Informasi Pembayaran:</strong>
           <div id="notaPaymentList" class="nota-payment-list"></div>
         </div>
       </div>
 
-      <div class="field">
-        <label>Template Pesan WhatsApp</label>
+      <div class="wa-panel no-print">
         <div class="wa-pills">
           <button type="button" class="wa-pill active" data-tpl="konfirmasi">Konfirmasi Order</button>
           <button type="button" class="wa-pill" data-tpl="preview">ACC Desain</button>
           <button type="button" class="wa-pill" data-tpl="pelunasan">Tagih Pelunasan</button>
-          <button type="button" class="wa-pill" data-tpl="siap_ambil">Siap Ambil</button>
+          <button type="button" class="wa-pill" data-tpl="siap_ambil">Siap Diambil</button>
         </div>
-        <textarea id="waPreviewText" rows="5"></textarea>
-      </div>
-
-      <div class="btn-group" style="justify-content: flex-end;">
-        <button type="button" class="btn" id="btnPrintNotaPdf">Simpan / Cetak PDF</button>
-        <button type="button" class="btn btn-success" id="btnWaNota">Kirim ke WhatsApp</button>
-        <button type="button" class="btn btn-primary" id="btnCloseNota">Tutup</button>
+        <div class="form-group">
+          <label for="waPreviewText">Pratinjau Pesan WhatsApp</label>
+          <textarea id="waPreviewText" rows="5"></textarea>
+        </div>
+        <button type="button" id="btnWaNota" class="btn btn-success btn-block">Kirim via WhatsApp</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261210"></script>
 </body>
 </html>
