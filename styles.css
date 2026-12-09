@@ -720,68 +720,60 @@ th {
 }
 
 .product-picker {
-  position: relative;
+  border: 1px solid var(--border-color, #fed7aa);
+  border-radius: 12px;
+  background: var(--surface-alt, #fffaf5);
+  overflow: hidden;
 }
 
-.product-picker-trigger {
-  width: 100%;
+.picker-selected-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border, #d6d3d1);
-  border-radius: 10px;
-  background: var(--card, #ffffff);
-  color: var(--text, #1c1917);
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--border-color, #fed7aa);
 }
 
-.product-picker-trigger .picker-main {
-  font-weight: 600;
-  line-height: 1.3;
-  flex: 1;
+.picker-main {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main, #1c1917);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.product-picker-trigger .picker-meta {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--primary, #c2410c);
+.picker-meta {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent-dark, #c2410c);
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-.product-picker-panel {
-  margin-top: 6px;
-  border: 1px solid var(--border, #d6d3d1);
-  border-radius: 10px;
-  background: var(--card, #ffffff);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
-  overflow: hidden;
-  z-index: 40;
 }
 
 .picker-search-input {
   width: 100%;
   border: none;
-  border-bottom: 1px solid var(--border, #e7e5e4);
-  border-radius: 0;
-  padding: 10px 12px;
-  font-size: 14px;
-  background: transparent;
-  color: inherit;
+  border-bottom: 1px solid var(--border-color, #fed7aa);
+  padding: 8px 12px;
+  font-size: 0.86rem;
+  background: var(--surface, #ffffff);
+  color: var(--text-main, #1c1917);
+}
+
+.picker-search-input:focus {
+  outline: none;
 }
 
 .product-picker-list {
-  max-height: 250px;
+  max-height: 220px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
 }
 
 .picker-option {
@@ -789,12 +781,12 @@ th {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   padding: 9px 12px;
   border: none;
-  border-bottom: 1px solid var(--border, #f5f5f4);
+  border-bottom: 1px solid var(--border-color, #ffedd5);
   background: transparent;
-  color: var(--text, #1c1917);
+  color: var(--text-main, #1c1917);
   text-align: left;
   cursor: pointer;
 }
@@ -804,7 +796,7 @@ th {
 }
 
 .picker-option.active {
-  background: rgba(234, 88, 12, 0.12);
+  background: var(--accent-soft, rgba(234, 88, 12, 0.14));
 }
 
 .picker-option-info {
@@ -814,22 +806,23 @@ th {
 
 .picker-option-name {
   display: block;
-  font-size: 13.5px;
+  font-size: 0.86rem;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .picker-option-sub {
   display: block;
-  font-size: 11.5px;
-  opacity: 0.72;
+  font-size: 0.74rem;
+  color: var(--text-muted, #57534e);
   margin-top: 2px;
 }
 
 .picker-option-price {
-  font-size: 12.5px;
+  font-size: 0.8rem;
   font-weight: 700;
-  color: var(--primary, #c2410c);
+  color: var(--accent-dark, #c2410c);
   white-space: nowrap;
   flex-shrink: 0;
 }
