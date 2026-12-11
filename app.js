@@ -1456,32 +1456,6 @@ window.payRemaining = async function (noNota, sisa) {
   renderFinanceTab();
 };
 
-  const ord = state.orders.find((o) => o.no_nota === noNota);
-  if (ord) {
-    ord.nominal_bayar = Number(ord.nominal_bayar || 0) + nominal;
-    ord.sisa_tagihan = Math.max(0, Number(ord.grand_total || 0) - ord.nominal_bayar);
-    ord.status_bayar = ord.sisa_tagihan === 0 ? "LUNAS" : "DP";
-  }
-
-  state.pembayaran.unshift({
-    id_bayar: "PAY-" + Date.now().toString().slice(-6),
-    no_nota: noNota,
-    tanggal_bayar: formatLocalDateTime(),
-    jenis_bayar: ord && ord.status_bayar === "LUNAS" ? "PELUNASAN" : "CICILAN",
-    nominal,
-    metode: (ord && ord.metode_bayar) || "Tunai"
-  });
-
-  await postApi({
-    action: "recordPayment",
-    no_nota: noNota,
-    nominal,
-    metode: (ord && ord.metode_bayar) || "Tunai"
-  });
-
-  renderOrdersTable();
-  renderFinanceTab();
-};
 
 function getFilteredKatalogList() {
   const q = ($("searchKatalog").value || "").trim().toLowerCase();
@@ -2267,7 +2241,10 @@ async function syncFromSheets() {
   }
   banner.textContent = "Menghubungkan ke Google Sheets...";
   try {
-    const res = await fetch(`${API_URL}?action=getDashboardData`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(`${API_URL}?action=getDashboardData`, { signal: controller.signal });
+    clearTimeout(timeoutId);
     const json = await res.json();
     if (!json.ok) throw new Error(json.error);
     if (Array.isArray(json.data.katalog) && json.data.katalog.length > 0) {
