@@ -34,14 +34,47 @@ const MONTH_NAMES = [
   "Jul", "Ags", "Sep", "Okt", "Nov", "Des"
 ];
 
-const UNIT_LABELS = {
-  LUAS_M2: "m²",
-  QTY_SATUAN: "pcs",
-  LEMBAR: "lembar",
-  PACK: "pack",
-  BOX: "box",
-  PAKET: "paket"
-};
+const UNIT_TYPES_STORAGE_KEY = "omah_oelin_unit_types_v1";
+
+const DEFAULT_UNIT_TYPES = [
+  { code: "LUAS_M2", label: "m²", locked: true },
+  { code: "QTY_SATUAN", label: "pcs", locked: true },
+  { code: "LEMBAR", label: "lembar", locked: false },
+  { code: "PACK", label: "pack", locked: false },
+  { code: "BOX", label: "box", locked: false },
+  { code: "PAKET", label: "paket", locked: false }
+];
+
+function loadUnitTypes() {
+  try {
+    const raw = localStorage.getItem(UNIT_TYPES_STORAGE_KEY);
+    if (!raw) return DEFAULT_UNIT_TYPES.map((u) => ({ ...u }));
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return DEFAULT_UNIT_TYPES.map((u) => ({ ...u }));
+    }
+    const clean = [];
+    const seen = new Set();
+    DEFAULT_UNIT_TYPES.slice(0, 2).forEach((base) => {
+      seen.add(base.code);
+      clean.push({ ...base });
+    });
+    parsed.forEach((item) => {
+      const code = String(item.code || "").trim().toUpperCase().replace(/[^A-Z0-9_]+/g, "_");
+      const label = String(item.label || "").trim();
+      if (!code || !label || seen.has(code)) return;
+      seen.add(code);
+      clean.push({
+        code,
+        label,
+        locked: code === "LUAS_M2" || code === "QTY_SATUAN"
+      });
+    });
+    return clean;
+  } catch {
+    return DEFAULT_UNIT_TYPES.map((u) => ({ ...u }));
+  }
+}
 
 const DEFAULT_KATALOG = [
   {
@@ -270,6 +303,7 @@ const state = {
   draftLogoUrl: loadBizProfile().logo_data_url,
   katalog: [...DEFAULT_KATALOG],
   stok: [...DEFAULT_STOK],
+  unitTypes: loadUnitTypes(),
   paymentMethods: loadPaymentMethods(),
   partners: loadPartners(),
   cart: [],
@@ -498,8 +532,114 @@ function bindMoneyInputs() {
   });
 }
 
+function saveUnitTypes() {
+  localStorage.setItem(UNIT_TYPES_STORAGE_KEY, JSON.stringify(state.unitTypes));
+}
+
 function getUnitLabel(tipeHitung) {
-  return UNIT_LABELS[String(tipeHitung || "").toUpperCase()] || "pcs";
+  const key = String(tipeHitung || "").trim().toUpperCase();
+  const found = (state.unitTypes || DEFAULT_UNIT_TYPES).find((u) => u.code === key);
+  if (found) return found.label;
+  return key ? key.toLowerCase() : "pcs";
+}
+
+function ensureUnitTypesFromKatalog() {
+  let changed = false;
+  (state.katalog || []).forEach((p) => {
+    const code = String(p.tipe_hitung || "").trim().toUpperCase();
+    if (!code) return;
+    if (!state.unitTypes.some((u) => u.code === code)) {
+      state.unitTypes.push({
+        code,
+        label: code.toLowerCase(),
+        locked: false
+      });
+      changed = true;
+    }
+  });
+  if (changed) saveUnitTypes();
+}
+
+function populateUnitTypeSelect(selectedCode = "") {
+  const sel = $("katTipeHitung");
+  if (!sel) return;
+  const prev = selectedCode || sel.value || "LUAS_M2";
+  sel.innerHTML = state.unitTypes.map((u) =>
+    `<option value="${u.code}">${u.code} (${u.label})</option>`
+  ).join("");
+  if (state.unitTypes.some((u) => u.code === prev)) {
+    sel.value = prev;
+  } else if (state.unitTypes.length > 0) {
+    sel.value = state.unitTypes[0].code;
+  }
+}
+
+function renderUnitTypeChips() {
+  const box = $("unitTypeChipsList");
+  if (!box) return;
+  box.innerHTML = state.unitTypes.map((u) => {
+    const delBtn = u.locked
+      ? `<span style="opacity:0.6; font-size:11px;">(bawaan)</span>`
+      : `<button type="button" class="btn btn-sm" style="padding: 1px 6px; font-size: 11px; line-height: 1.2;" onclick="deleteUnitType('${u.code}')" title="Hapus satuan ${u.code}">×</button>`;
+    return `
+      <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:999px; border:1px solid var(--border, #cbd5e1); font-size:12px; background:var(--card-bg, #fff);">
+        <strong>${u.code}</strong> <span>(${u.label})</span> ${delBtn}
+      </span>
+    `;
+  }).join("");
+}
+
+window.deleteUnitType = function (code) {
+  const target = state.unitTypes.find((u) => u.code === code);
+  if (!target || target.locked) return;
+  const usedCount = state.katalog.filter((p) => String(p.tipe_hitung || "").toUpperCase() === code).length;
+  const msg = usedCount > 0
+    ? `Satuan "${code} (${target.label})" sedang dipakai oleh ${usedCount} produk di katalog. Tetap hapus dari pilihan daftar satuan?`
+    : `Hapus satuan "${code} (${target.label})" dari daftar?`;
+  if (!confirm(msg)) return;
+
+  state.unitTypes = state.unitTypes.filter((u) => u.code !== code);
+  saveUnitTypes();
+  populateUnitTypeSelect($("katTipeHitung")?.value || "");
+  renderUnitTypeChips();
+};
+
+function bindUnitTypeManagerEvents() {
+  $("btnToggleUnitManager")?.addEventListener("click", () => {
+    const box = $("unitManagerBox");
+    if (!box) return;
+    box.classList.toggle("hidden");
+    if (!box.classList.contains("hidden")) {
+      renderUnitTypeChips();
+      $("newUnitCodeInput")?.focus();
+    }
+  });
+
+  $("btnAddUnitType")?.addEventListener("click", () => {
+    const rawCode = $("newUnitCodeInput")?.value || "";
+    const rawLabel = $("newUnitLabelInput")?.value || "";
+    const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    const label = rawLabel.trim() || code.toLowerCase();
+
+    if (!code) {
+      alert("Isi kode satuan terlebih dahulu (contoh: ROLL, METER, CM, RIM).");
+      $("newUnitCodeInput")?.focus();
+      return;
+    }
+
+    const existing = state.unitTypes.find((u) => u.code === code);
+    if (existing) {
+      existing.label = label;
+    } else {
+      state.unitTypes.push({ code, label, locked: false });
+    }
+
+    saveUnitTypes();
+    populateUnitTypeSelect(code);
+    renderUnitTypeChips();
+    if ($("newUnitCodeInput")) $("newUnitCodeInput").value = "";
+    if ($("newUnitLabelInput")) $("newUnitLabelInput").value = "";
+  });
 }
 
 function pad2(n) {
@@ -1555,7 +1695,7 @@ window.editKatalog = function (idProduk) {
   $("katIdProduk").value = p.id_produk;
   $("katKategori").value = formatCategoryLabel(p.kategori);
   $("katNama").value = p.nama_produk;
-  $("katTipeHitung").value = p.tipe_hitung;
+  populateUnitTypeSelect(p.tipe_hitung);
   setMoneyInput("katHargaDasar", p.harga_dasar);
   setMoneyInput("katHargaGrosir", p.harga_grosir_min10 || 0);
   $("katIdBahan").value = p.id_bahan_terkait || "";
@@ -1565,6 +1705,7 @@ window.editKatalog = function (idProduk) {
 function resetKatalogForm() {
   $("formKatalog").reset();
   $("katIdProduk").value = "";
+  populateUnitTypeSelect("LUAS_M2");
   setMoneyInput("katHargaDasar", 15000);
   setMoneyInput("katHargaGrosir", 0);
   populatePartnerSelect("");
@@ -2025,6 +2166,7 @@ function exportFinanceJson() {
   const payload = {
     exported_at: formatLocalDateTime(),
     bizProfile: { ...state.bizProfile },
+    unitTypes: state.unitTypes,
     katalog: state.katalog,
     stok: state.stok,
     partners: state.partners,
@@ -2057,8 +2199,15 @@ async function importFinanceJson(e) {
     );
     if (!ok) return;
 
+    if (Array.isArray(parsed.unitTypes) && parsed.unitTypes.length > 0) {
+      localStorage.setItem(UNIT_TYPES_STORAGE_KEY, JSON.stringify(parsed.unitTypes));
+      state.unitTypes = loadUnitTypes();
+    }
     if (Array.isArray(parsed.katalog)) {
       state.katalog = parsed.katalog.map(normalizeClientKatalogItem);
+      ensureUnitTypesFromKatalog();
+      populateUnitTypeSelect($("katTipeHitung")?.value || "");
+      renderUnitTypeChips();
     }
     if (Array.isArray(parsed.stok)) state.stok = parsed.stok;
     if (Array.isArray(parsed.partners)) {
@@ -2252,6 +2401,9 @@ async function syncFromSheets() {
         .map(normalizeClientKatalogItem)
         .filter((item) => item.aktif !== false)
         .reverse();
+      ensureUnitTypesFromKatalog();
+      populateUnitTypeSelect($("katTipeHitung")?.value || "");
+      renderUnitTypeChips();
     }
     if (Array.isArray(json.data.stok) && json.data.stok.length > 0) {
       state.stok = [...json.data.stok].reverse();
@@ -2288,6 +2440,7 @@ function initApp() {
   bindProductPickerEvents();
   bindNotaEvents();
   bindInventoryEvents();
+  bindUnitTypeManagerEvents();
   bindPaymentEvents();
   bindBizProfileEvents();
   bindFinanceEvents();
@@ -2299,6 +2452,9 @@ function initApp() {
   setDefaultDateTimeInputs();
   bindMoneyInputs();
   initTheme();
+  ensureUnitTypesFromKatalog();
+  populateUnitTypeSelect("LUAS_M2");
+  renderUnitTypeChips();
   populatePartnerSelect();
   populateProdukSelect();
   renderCart();
