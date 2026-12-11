@@ -1083,8 +1083,8 @@ body {
 
 @media print {
   @page {
-    size: A4 landscape;
-    margin: 10mm;
+    size: A5 landscape;
+    margin: 8mm;
   }
 
   body * {
@@ -1116,6 +1116,57 @@ body {
   .nota-sheet {
     border: none;
     padding: 0;
+    width: 100%;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .nota-header {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+  }
+
+  .nota-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .nota-brand h3 {
+    font-size: 13.5px;
+  }
+
+  .nota-brand p {
+    font-size: 10px;
+  }
+
+  .nota-meta {
+    gap: 3px 10px;
+    font-size: 10.5px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+  }
+
+  .nota-sheet th,
+  .nota-sheet td {
+    padding: 5px 7px;
+    font-size: 10.5px;
+  }
+
+  .nota-totals {
+    margin-top: 8px;
+    max-width: 240px;
+    font-size: 11px;
+  }
+
+  .nota-totals .sum-row.grand {
+    font-size: 12.5px;
+  }
+
+  .nota-payment-box {
+    margin-top: 8px;
+    padding: 6px 8px;
+    font-size: 10px;
   }
 
   .no-print,

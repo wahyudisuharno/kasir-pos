@@ -1206,14 +1206,22 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
   $("notaDeadline").textContent = order.deadline || "-";
   $("notaStatusBayar").textContent = order.status_bayar;
 
-  $("notaItemsBody").innerHTML = items.map((it) => `
+  $("notaItemsBody").innerHTML = items.map((it) => {
+    const qtyNum = Number(it.qty) || 1;
+    const totalNum = Number(it.total_harga_item) || 0;
+    const unitPrice = Number(it.harga_satuan) > 0
+      ? Number(it.harga_satuan)
+      : (qtyNum > 0 ? Math.round(totalNum / qtyNum) : totalNum);
+    return `
     <tr>
       <td>${it.nama_item_snapshot}</td>
       <td>${it.spesifikasi_catatan || "-"}</td>
       <td>${it.qty} ${getUnitLabel(it.tipe_hitung)}</td>
-      <td>${fmtRp(it.total_harga_item)}</td>
+      <td>${fmtRp(unitPrice)}</td>
+      <td>${fmtRp(totalNum)}</td>
     </tr>
-  `).join("");
+  `;
+  }).join("");
 
   $("notaSubtotal").textContent = fmtRp(order.subtotal);
   $("notaDesain").textContent = fmtRp(order.biaya_desain);
@@ -1306,7 +1314,8 @@ function renderOrdersTable() {
           </select>
         </td>
         <td class="nowrap-cell">
-          <button type="button" class="btn btn-sm" onclick="reopenNota('${o.no_nota}')">Nota & WA</button>
+          <button type="button" class="btn btn-sm" onclick="previewOrderNota('${o.no_nota}')">Preview</button>
+          <button type="button" class="btn btn-sm" onclick="editOrderData('${o.no_nota}')">Edit</button>
           ${lunasiBtn}
         </td>
       </tr>
@@ -1314,7 +1323,7 @@ function renderOrdersTable() {
   }).join("");
 }
 
-window.reopenNota = function (noNota) {
+window.previewOrderNota = function (noNota) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (!ord) return;
   const tpl = ord.status_produksi === "SIAP_AMBIL"
@@ -1323,6 +1332,88 @@ window.reopenNota = function (noNota) {
       ? "pelunasan"
       : "konfirmasi");
   openNotaModal(ord, tpl);
+};
+
+window.reopenNota = window.previewOrderNota;
+
+window.editOrderData = async function (noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (!ord) return;
+
+  const namaBaru = prompt(`Edit Nama Pelanggan untuk ${noNota}:`, ord.nama_pelanggan || "");
+  if (namaBaru === null) return;
+  const namaTrim = namaBaru.trim();
+  if (!namaTrim) {
+    alert("Nama pelanggan tidak boleh kosong.");
+    return;
+  }
+
+  const waBaru = prompt(`Edit No. WhatsApp untuk ${noNota}:`, ord.no_wa || "");
+  if (waBaru === null) return;
+
+  const deadlineBaru = prompt(`Edit Target Selesai / Deadline (${noNota}):`, ord.deadline || "");
+  if (deadlineBaru === null) return;
+
+  const desainInput = prompt(`Edit Biaya Desain (Rp) untuk ${noNota}:`, fmtNum(ord.biaya_desain || 0));
+  if (desainInput === null) return;
+
+  const diskonInput = prompt(`Edit Diskon (Rp) untuk ${noNota}:`, fmtNum(ord.diskon || 0));
+  if (diskonInput === null) return;
+
+  const bayarInput = prompt(
+    `Edit Nominal Dibayar / DP (Rp) untuk ${noNota} (Grand Total saat ini: ${fmtRp(ord.grand_total)}):`,
+    fmtNum(ord.nominal_bayar || 0)
+  );
+  if (bayarInput === null) return;
+
+  const items = ord.items || state.details.filter((d) => d.no_nota === noNota);
+  const subtotal = items.reduce((acc, it) => acc + (Number(it.total_harga_item) || 0), 0);
+  const biayaDesain = Math.max(0, parseMoney(desainInput));
+  const diskon = Math.max(0, parseMoney(diskonInput));
+  const grandTotal = Math.max(0, subtotal + biayaDesain - diskon);
+  const nominalBayar = Math.max(0, Math.min(grandTotal, parseMoney(bayarInput)));
+  const sisaTagihan = Math.max(0, grandTotal - nominalBayar);
+  const statusBayar = sisaTagihan === 0 && grandTotal > 0
+    ? "LUNAS"
+    : (nominalBayar > 0 ? "DP" : "BELUM_BAYAR");
+
+  ord.nama_pelanggan = namaTrim;
+  ord.no_wa = waBaru.trim();
+  ord.deadline = deadlineBaru.trim();
+  ord.subtotal = subtotal;
+  ord.biaya_desain = biayaDesain;
+  ord.diskon = diskon;
+  ord.grand_total = grandTotal;
+  ord.nominal_bayar = nominalBayar;
+  ord.sisa_tagihan = sisaTagihan;
+  ord.status_bayar = statusBayar;
+
+  if (API_URL) {
+    try {
+      await postApi({
+        action: "updateOrder",
+        no_nota: noNota,
+        nama_pelanggan: ord.nama_pelanggan,
+        no_wa: ord.no_wa,
+        deadline: ord.deadline,
+        subtotal: ord.subtotal,
+        biaya_desain: ord.biaya_desain,
+        diskon: ord.diskon,
+        grand_total: ord.grand_total,
+        nominal_bayar: ord.nominal_bayar,
+        sisa_tagihan: ord.sisa_tagihan,
+        status_bayar: ord.status_bayar
+      });
+    } catch (err) {
+      alert("Perubahan tersimpan lokal, namun gagal sinkron ke Sheets: " + err.message);
+    }
+  }
+
+  renderOrdersTable();
+  renderFinanceTab();
+  if (state.activeNota && state.activeNota.no_nota === noNota) {
+    openNotaModal(ord, state.activeWaTemplate || "konfirmasi");
+  }
 };
 
 window.changeOrderStatus = async function (noNota, statusBaru) {
@@ -1334,8 +1425,36 @@ window.changeOrderStatus = async function (noNota, statusBaru) {
 window.payRemaining = async function (noNota, sisa) {
   const input = prompt(`Catat pembayaran untuk ${noNota} (Sisa: ${fmtRp(sisa)}):`, fmtNum(sisa));
   if (!input) return;
-  const nominal = Math.min(Number(sisa), parseMoney(input));
-  if (!nominal) return;
+  const nominal = Math.min(Number(sisa), Math.max(0, parseMoney(input)));
+  if (nominal <= 0) return;
+
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (ord) {
+    ord.nominal_bayar = Number(ord.nominal_bayar || 0) + nominal;
+    ord.sisa_tagihan = Math.max(0, Number(ord.grand_total || 0) - ord.nominal_bayar);
+    ord.status_bayar = ord.sisa_tagihan === 0 ? "LUNAS" : "DP";
+    state.pembayaran.unshift({
+      id_bayar: "PAY-" + Date.now().toString().slice(-6),
+      no_nota: noNota,
+      tanggal_bayar: formatLocalDateTime(new Date()),
+      jenis_bayar: ord.sisa_tagihan === 0 ? "PELUNASAN" : "CICILAN",
+      nominal,
+      metode: ord.metode_bayar || "Tunai"
+    });
+  }
+
+  if (API_URL) {
+    await postApi({
+      action: "addPayment",
+      no_nota: noNota,
+      nominal,
+      metode: ord ? (ord.metode_bayar || "Tunai") : "Tunai"
+    });
+  }
+
+  renderOrdersTable();
+  renderFinanceTab();
+};
 
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (ord) {
