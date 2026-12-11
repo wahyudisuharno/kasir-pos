@@ -8,7 +8,7 @@
   <link id="faviconSvgLink" rel="icon" type="image/svg+xml" href="" />
   <link id="appleIconLink" rel="apple-touch-icon" href="" />
   <link id="pwaManifestLink" rel="manifest" href="" />
-  <link rel="stylesheet" href="styles.css?v=20261214" />
+  <link rel="stylesheet" href="styles.css?v=20261215" />
 </head>
 <body>
   <header class="app-header no-print">
@@ -242,9 +242,9 @@
             </div>
             <div class="form-group">
               <label for="katTipeHitung">Satuan / Tipe Hitung</label>
-              <div class="btn-row" style="gap: 6px;">
-                <select id="katTipeHitung" style="flex: 1; min-width: 0;"></select>
-                <button type="button" id="btnToggleUnitManager" class="btn btn-sm" title="Tambah atau hapus satuan hitung">+/- Satuan</button>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch;">
+                <select id="katTipeHitung" style="flex: 1 1 150px; min-width: 0;"></select>
+                <button type="button" id="btnToggleUnitManager" class="btn btn-sm" style="flex: 0 0 auto; white-space: nowrap;" title="Tambah atau hapus satuan hitung">+/- Satuan</button>
               </div>
               <div id="unitManagerBox" class="hidden" style="margin-top: 8px; padding: 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--bg-soft, rgba(148,163,184,0.08));">
                 <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Kelola Satuan / Tipe Hitung</div>
@@ -714,6 +714,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261214"></script>
+  <script src="app.js?v=20261215"></script>
 </body>
 </html>
