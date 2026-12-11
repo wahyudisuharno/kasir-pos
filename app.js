@@ -1415,12 +1415,40 @@ function bindNotaEvents() {
   });
 }
 
+function getOrderSortTime(o) {
+  const raw = String((o && (o.tanggal_order || o.deadline)) || "").trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    return new Date(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4] || 0),
+      Number(m[5] || 0),
+      Number(m[6] || 0)
+    ).getTime();
+  }
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 function renderOrdersTable() {
   const q = ($("searchOrder").value || "").toLowerCase();
-  const filtered = state.orders.filter((o) =>
-    String(o.no_nota).toLowerCase().includes(q)
-    || String(o.nama_pelanggan).toLowerCase().includes(q)
-  );
+  const selectedDate = $("filterTanggalOrder") ? ($("filterTanggalOrder").value || "") : "";
+
+  const filtered = state.orders
+    .filter((o) => {
+      const matchText = String(o.no_nota).toLowerCase().includes(q)
+        || String(o.nama_pelanggan).toLowerCase().includes(q);
+      const matchDate = !selectedDate || extractYmd(o.tanggal_order) === selectedDate;
+      return matchText && matchDate;
+    })
+    .slice()
+    .sort((a, b) => {
+      const diff = getOrderSortTime(b) - getOrderSortTime(a);
+      if (diff !== 0) return diff;
+      return String(b.no_nota || "").localeCompare(String(a.no_nota || ""));
+    });
 
   const tbody = $("ordersBody");
   if (filtered.length === 0) {
@@ -1438,10 +1466,14 @@ function renderOrdersTable() {
     const lunasiBtn = Number(o.sisa_tagihan) > 0
       ? `<button type="button" class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">Lunasi</button>`
       : "";
+    const tglTampil = String(o.tanggal_order || "-").slice(0, 16);
 
     return `
       <tr>
-        <td><strong>${o.no_nota}</strong></td>
+        <td>
+          <strong>${o.no_nota}</strong>
+          <div class="row-sub">${tglTampil}</div>
+        </td>
         <td>${o.nama_pelanggan}</td>
         <td>
           <div>${fmtRp(o.grand_total)}</div>
@@ -1721,6 +1753,15 @@ window.adjustStockUI = async function (idBahan, delta) {
 
 function bindInventoryEvents() {
   $("searchOrder").addEventListener("input", renderOrdersTable);
+  if ($("filterTanggalOrder")) {
+    $("filterTanggalOrder").addEventListener("change", renderOrdersTable);
+  }
+  if ($("btnResetTanggalOrder")) {
+    $("btnResetTanggalOrder").addEventListener("click", () => {
+      if ($("filterTanggalOrder")) $("filterTanggalOrder").value = "";
+      renderOrdersTable();
+    });
+  }
 
   $("searchKatalog").addEventListener("input", () => {
     state.katalogPage = 1;

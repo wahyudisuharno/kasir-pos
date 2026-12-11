@@ -8,7 +8,7 @@
   <link id="faviconSvgLink" rel="icon" type="image/svg+xml" href="" />
   <link id="appleIconLink" rel="apple-touch-icon" href="" />
   <link id="pwaManifestLink" rel="manifest" href="" />
-  <link rel="stylesheet" href="styles.css?v=20261215" />
+  <link rel="stylesheet" href="styles.css?v=20261216" />
 </head>
 <body>
   <header class="app-header no-print">
@@ -195,15 +195,17 @@
       <div class="card">
         <div class="card-header">
           <h2>Daftar Order &amp; Status Produksi</h2>
-          <div style="min-width: 240px;">
-            <input type="search" id="searchOrder" placeholder="Cari no. nota atau nama pelanggan..." />
+          <div class="btn-row">
+            <input type="date" id="filterTanggalOrder" style="width: auto;" title="Filter tanggal order" />
+            <button type="button" id="btnResetTanggalOrder" class="btn btn-sm">Semua Tanggal</button>
+            <input type="search" id="searchOrder" style="min-width: 210px; flex: 1 1 210px;" placeholder="Cari no. nota atau nama pelanggan..." />
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>No. Nota</th>
+                <th>No. Nota &amp; Tanggal</th>
                 <th>Pelanggan</th>
                 <th>Total &amp; Sisa</th>
                 <th>Pembayaran</th>
@@ -714,6 +716,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261215"></script>
+  <script src="app.js?v=20261216"></script>
 </body>
 </html>
