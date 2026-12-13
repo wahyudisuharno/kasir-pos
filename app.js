@@ -1508,85 +1508,157 @@ window.previewOrderNota = function (noNota) {
 
 window.reopenNota = window.previewOrderNota;
 
-window.editOrderData = async function (noNota) {
+function getOrderSubtotal(noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  const items = (ord && Array.isArray(ord.items) && ord.items.length > 0)
+    ? ord.items
+    : state.details.filter((d) => d.no_nota === noNota);
+  const itemSum = items.reduce((acc, it) => acc + (Number(it.total_harga_item) || 0), 0);
+  if (itemSum > 0) return itemSum;
+  if (ord) {
+    return Math.max(
+      0,
+      Number(ord.subtotal || 0) || (Number(ord.grand_total || 0) - Number(ord.biaya_desain || 0) + Number(ord.diskon || 0))
+    );
+  }
+  return 0;
+}
+
+function updateEditOrderPreview() {
+  const noNota = $("editOrderNoNota") ? $("editOrderNoNota").value.trim() : "";
+  if (!noNota) return;
+  const subtotal = getOrderSubtotal(noNota);
+  const desain = getMoneyInput("editOrderDesain");
+  const diskon = getMoneyInput("editOrderDiskon");
+  const grandTotal = Math.max(0, subtotal + desain - diskon);
+  const bayar = Math.min(grandTotal, getMoneyInput("editOrderBayar"));
+  const sisa = Math.max(0, grandTotal - bayar);
+
+  if ($("editOrderCalcDesc")) {
+    $("editOrderCalcDesc").textContent = `Subtotal: ${fmtRp(subtotal)}`;
+  }
+  if ($("editOrderCalcTotal")) {
+    $("editOrderCalcTotal").textContent = `Total: ${fmtRp(grandTotal)} | Sisa: ${fmtRp(sisa)}`;
+  }
+}
+
+function resetEditOrderForm() {
+  if ($("formEditOrder")) $("formEditOrder").reset();
+  if ($("editOrderNoNota")) $("editOrderNoNota").value = "";
+  if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = "-";
+  if ($("editOrderCard")) $("editOrderCard").classList.add("hidden");
+}
+
+window.editOrderData = function (noNota) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (!ord) return;
 
-  const namaBaru = prompt(`Edit Nama Pelanggan untuk ${noNota}:`, ord.nama_pelanggan || "");
-  if (namaBaru === null) return;
-  const namaTrim = namaBaru.trim();
-  if (!namaTrim) {
-    alert("Nama pelanggan tidak boleh kosong.");
-    return;
+  if ($("editOrderCard")) $("editOrderCard").classList.remove("hidden");
+  if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = noNota;
+  if ($("editOrderNoNota")) $("editOrderNoNota").value = noNota;
+  if ($("editOrderNama")) $("editOrderNama").value = ord.nama_pelanggan || "";
+  if ($("editOrderWa")) $("editOrderWa").value = ord.no_wa || "";
+  if ($("editOrderDeadline")) $("editOrderDeadline").value = ord.deadline || "";
+  setMoneyInput("editOrderDesain", ord.biaya_desain || 0);
+  setMoneyInput("editOrderDiskon", ord.diskon || 0);
+  setMoneyInput("editOrderBayar", ord.nominal_bayar || 0);
+  if ($("editOrderMetode")) $("editOrderMetode").value = ord.metode_bayar || "Tunai";
+  if ($("editOrderStatusProd")) $("editOrderStatusProd").value = ord.status_produksi || "ANTRE_DESAIN";
+
+  updateEditOrderPreview();
+  if ($("editOrderCard")) {
+    $("editOrderCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-
-  const waBaru = prompt(`Edit No. WhatsApp untuk ${noNota}:`, ord.no_wa || "");
-  if (waBaru === null) return;
-
-  const deadlineBaru = prompt(`Edit Target Selesai / Deadline (${noNota}):`, ord.deadline || "");
-  if (deadlineBaru === null) return;
-
-  const desainInput = prompt(`Edit Biaya Desain (Rp) untuk ${noNota}:`, fmtNum(ord.biaya_desain || 0));
-  if (desainInput === null) return;
-
-  const diskonInput = prompt(`Edit Diskon (Rp) untuk ${noNota}:`, fmtNum(ord.diskon || 0));
-  if (diskonInput === null) return;
-
-  const bayarInput = prompt(
-    `Edit Nominal Dibayar / DP (Rp) untuk ${noNota} (Grand Total saat ini: ${fmtRp(ord.grand_total)}):`,
-    fmtNum(ord.nominal_bayar || 0)
-  );
-  if (bayarInput === null) return;
-
-  const items = ord.items || state.details.filter((d) => d.no_nota === noNota);
-  const subtotal = items.reduce((acc, it) => acc + (Number(it.total_harga_item) || 0), 0);
-  const biayaDesain = Math.max(0, parseMoney(desainInput));
-  const diskon = Math.max(0, parseMoney(diskonInput));
-  const grandTotal = Math.max(0, subtotal + biayaDesain - diskon);
-  const nominalBayar = Math.max(0, Math.min(grandTotal, parseMoney(bayarInput)));
-  const sisaTagihan = Math.max(0, grandTotal - nominalBayar);
-  const statusBayar = sisaTagihan === 0 && grandTotal > 0
-    ? "LUNAS"
-    : (nominalBayar > 0 ? "DP" : "BELUM_BAYAR");
-
-  ord.nama_pelanggan = namaTrim;
-  ord.no_wa = waBaru.trim();
-  ord.deadline = deadlineBaru.trim();
-  ord.subtotal = subtotal;
-  ord.biaya_desain = biayaDesain;
-  ord.diskon = diskon;
-  ord.grand_total = grandTotal;
-  ord.nominal_bayar = nominalBayar;
-  ord.sisa_tagihan = sisaTagihan;
-  ord.status_bayar = statusBayar;
-
-  if (API_URL) {
-    try {
-      await postApi({
-        action: "updateOrder",
-        no_nota: noNota,
-        nama_pelanggan: ord.nama_pelanggan,
-        no_wa: ord.no_wa,
-        deadline: ord.deadline,
-        subtotal: ord.subtotal,
-        biaya_desain: ord.biaya_desain,
-        diskon: ord.diskon,
-        grand_total: ord.grand_total,
-        nominal_bayar: ord.nominal_bayar,
-        sisa_tagihan: ord.sisa_tagihan,
-        status_bayar: ord.status_bayar
-      });
-    } catch (err) {
-      alert("Perubahan tersimpan lokal, namun gagal sinkron ke Sheets: " + err.message);
-    }
-  }
-
-  renderOrdersTable();
-  renderFinanceTab();
-  if (state.activeNota && state.activeNota.no_nota === noNota) {
-    openNotaModal(ord, state.activeWaTemplate || "konfirmasi");
-  }
+  if ($("editOrderNama")) $("editOrderNama").focus();
 };
+
+function bindOrderEditEvents() {
+  if ($("btnResetEditOrder")) {
+    $("btnResetEditOrder").addEventListener("click", resetEditOrderForm);
+  }
+  ["editOrderDesain", "editOrderDiskon", "editOrderBayar"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("input", updateEditOrderPreview);
+  });
+
+  if ($("formEditOrder")) {
+    $("formEditOrder").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const noNota = ($("editOrderNoNota") ? $("editOrderNoNota").value : "").trim();
+      const ord = state.orders.find((o) => o.no_nota === noNota);
+      if (!ord) return;
+
+      const namaTrim = ($("editOrderNama") ? $("editOrderNama").value : "").trim();
+      if (!namaTrim) {
+        alert("Nama pelanggan wajib diisi.");
+        if ($("editOrderNama")) $("editOrderNama").focus();
+        return;
+      }
+
+      const subtotal = getOrderSubtotal(noNota);
+      const biayaDesain = getMoneyInput("editOrderDesain");
+      const diskon = getMoneyInput("editOrderDiskon");
+      const grandTotal = Math.max(0, subtotal + biayaDesain - diskon);
+      const nominalBayar = Math.min(grandTotal, getMoneyInput("editOrderBayar"));
+      const sisaTagihan = Math.max(0, grandTotal - nominalBayar);
+      const statusBayar = sisaTagihan === 0 && grandTotal > 0
+        ? "LUNAS"
+        : (nominalBayar > 0 ? "DP" : "BELUM_BAYAR");
+
+      ord.nama_pelanggan = namaTrim;
+      ord.no_wa = ($("editOrderWa") ? $("editOrderWa").value : "").trim();
+      ord.deadline = ($("editOrderDeadline") ? $("editOrderDeadline").value : "").trim();
+      ord.subtotal = subtotal;
+      ord.biaya_desain = biayaDesain;
+      ord.diskon = diskon;
+      ord.grand_total = grandTotal;
+      ord.nominal_bayar = nominalBayar;
+      ord.sisa_tagihan = sisaTagihan;
+      ord.status_bayar = statusBayar;
+      if ($("editOrderMetode")) ord.metode_bayar = $("editOrderMetode").value;
+      if ($("editOrderStatusProd")) ord.status_produksi = $("editOrderStatusProd").value;
+
+      const btnSimpan = $("btnSimpanEditOrder");
+      if (btnSimpan) btnSimpan.disabled = true;
+
+      try {
+        if (API_URL) {
+          const res = await postApi({
+            action: "updateOrder",
+            no_nota: noNota,
+            nama_pelanggan: ord.nama_pelanggan,
+            no_wa: ord.no_wa,
+            deadline: ord.deadline,
+            subtotal: ord.subtotal,
+            biaya_desain: ord.biaya_desain,
+            diskon: ord.diskon,
+            grand_total: ord.grand_total,
+            nominal_bayar: ord.nominal_bayar,
+            sisa_tagihan: ord.sisa_tagihan,
+            status_bayar: ord.status_bayar,
+            metode_bayar: ord.metode_bayar,
+            status_produksi: ord.status_produksi
+          });
+          if (res && res.ok === false) {
+            throw new Error(res.error || "Gagal menyimpan ke Google Sheets.");
+          }
+        }
+        renderOrdersTable();
+        renderFinanceTab();
+        if (state.activeNota && state.activeNota.no_nota === noNota) {
+          openNotaModal(ord, state.activeWaTemplate || "konfirmasi");
+        }
+        resetEditOrderForm();
+        alert(`Order ${noNota} berhasil disimpan dan disinkronkan.`);
+      } catch (err) {
+        renderOrdersTable();
+        renderFinanceTab();
+        alert("Perubahan tersimpan lokal, namun gagal sinkron ke Google Sheets: " + err.message);
+      } finally {
+        if (btnSimpan) btnSimpan.disabled = false;
+      }
+    });
+  }
+}
 
 window.changeOrderStatus = async function (noNota, statusBaru) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
@@ -2486,6 +2558,7 @@ function initApp() {
   bindBizProfileEvents();
   bindFinanceEvents();
   bindMitraEvents();
+  bindOrderEditEvents();
   $("btnSync").addEventListener("click", syncFromSheets);
 
   applyBizProfileUI();
