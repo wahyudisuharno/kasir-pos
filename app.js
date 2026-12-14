@@ -3,7 +3,6 @@ const API_URL =
 const PAYMENT_STORAGE_KEY = "omah_oelin_payment_methods_v1";
 const BIZ_PROFILE_STORAGE_KEY = "omah_oelin_biz_profile_v1";
 const PARTNER_STORAGE_KEY = "omah_oelin_partners_v1";
-const GEMINI_KEY_STORAGE_KEY = "omah_oelin_gemini_api_key_v1";
 
 const DEFAULT_BIZ_PROFILE = {
   nama_usaha: "Omah Oelin Digital Printing",
@@ -316,10 +315,7 @@ const state = {
   defaultPageTitle: "",
   katalogPage: 1,
   katalogPageSize: 5,
-  katalogShowAll: false,
-  plRows: [],
-  plImageBase64: "",
-  plImageMime: "image/jpeg"
+  katalogShowAll: false
 };
 
 const fmtNum = (n) => Math.max(0, Math.round(Number(n || 0))).toLocaleString("id-ID");
@@ -708,22 +704,17 @@ function bindTabsAndTheme() {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.getAttribute("data-tab");
-      ["pos", "orders", "inventory", "finance", "partners", "pricelist-ai"].forEach((tab) => {
+      ["pos", "orders", "inventory", "finance", "partners"].forEach((tab) => {
         const sec = $(`tab-${tab}`);
         if (sec) sec.classList.toggle("hidden", target !== tab);
       });
       if (target === "orders") renderOrdersTable();
       if (target === "inventory") {
         populatePartnerSelect($("katMitraId")?.value || "");
-    populatePlMitraSelect($("plMitraSelect")?.value || "");
         renderInventoryTab();
       }
       if (target === "finance") renderFinanceTab();
       if (target === "partners") renderPartnersTable();
-      if (target === "pricelist-ai") {
-        populatePlMitraSelect($("plMitraSelect")?.value || "");
-        renderPlPreviewTable();
-      }
     });
   });
 }
@@ -853,7 +844,6 @@ function bindMitraEvents() {
 
     savePartners();
     populatePartnerSelect($("katMitraId")?.value || "");
-    populatePlMitraSelect($("plMitraSelect")?.value || "");
     renderPartnersTable();
     renderInventoryTab();
     renderProductPickerList();
@@ -1351,404 +1341,1238 @@ function setActiveWaTemplate(tplKey) {
   }
 }
 
-async function analyzeWithGeminiVision(base64Data, mimeType, apiKey) {
-  const promptText = [
-    "Ekstrak seluruh daftar harga cetak/jasa dari gambar brosur/pricelist percetakan ini menjadi JSON array.",
-    "Aturan ekstraksi:",
-    "1. Jika satu jenis bahan memiliki varian sisi (misal '1 SISI' dan '2 SISI') atau varian jenis stiker (misal 'S. CHROMO' dan 'S. VINYL / TRANS'), pisahkan menjadi item produk tersendiri dengan nama jelas, contoh: 'Print A3+ HVS 80gr (1 Sisi)', 'Print A3+ HVS 80gr (2 Sisi)', 'Cutting A3+ Stiker Chromo', 'Cutting A3+ Stiker Vinyl / Transparan'.",
-    "2. Ambil harga tier tertinggi/eceran (misal QTY 1-10) sebagai 'modal_dasar' (angka bulat tanpa titik/Rp).",
-    "3. Ambil harga tier grosir (misal QTY 11-25 atau >50 jika ada) sebagai 'modal_grosir' (angka bulat tanpa titik/Rp, atau 0 jika tidak ada tier).",
-    "4. Tentukan 'tipe_hitung' dari pilihan: 'LEMBAR', 'QTY_SATUAN', 'LUAS_M2', 'PACK', 'BOX', 'PAKET'. (Untuk paket 1 rim isi 500 lembar, gunakan 'PACK' atau 'PAKET' dan tulis '1 Rim / 500 Lembar' di nama_produk).",
-    "5. Tentukan 'kategori' dari pilihan: 'Cetak A3', 'Banner', 'Merchandise', 'Kalender', 'Stationery', 'Jasa'.",
-    "6. Jika di brosur tercantum nama vendor/percetakan (misal di header) dan nomor WA, sertakan juga di objek utama.",
-    "Kembalikan HANYA JSON valid dengan format:",
-    '{"nama_mitra_terdeteksi": "", "no_wa_mitra": "", "items": [{"kategori": "Cetak A3", "nama_produk": "...", "tipe_hitung": "LEMBAR", "modal_dasar": 4000, "modal_grosir": 3500}]}'
-  ].join("\n");
+function openNotaModal(order, defaultTpl = "konfirmasi") {
+  state.activeNota = order;
+  const items = order.items || state.details.filter((d) => d.no_nota === order.no_nota);
+  const bizName = state.bizProfile.nama_usaha || DEFAULT_BIZ_PROFILE.nama_usaha;
+  const bizAddr = state.bizProfile.alamat_usaha || DEFAULT_BIZ_PROFILE.alamat_usaha;
+  const bizPhone = state.bizProfile.no_hp_usaha || "";
+  const logoUrl = state.bizProfile.logo_data_url || "";
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: promptText },
-            { inline_data: { mime_type: mimeType, data: base64Data } }
-          ]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json"
+  $("notaBusinessName").textContent = bizName;
+  $("notaBusinessAddress").textContent = bizAddr;
+  applyPhoneText($("notaBusinessPhone"), bizPhone);
+  renderLogoBox($("notaLogoBox"), logoUrl, bizName);
+
+  $("notaNomor").textContent = order.no_nota;
+  $("notaTanggal").textContent = order.tanggal_order;
+  $("notaPelanggan").textContent = order.nama_pelanggan;
+  $("notaWa").textContent = order.no_wa || "-";
+  $("notaDeadline").textContent = order.deadline || "-";
+  $("notaStatusBayar").textContent = order.status_bayar;
+
+  $("notaItemsBody").innerHTML = items.map((it) => {
+    const qtyNum = Number(it.qty) || 1;
+    const totalNum = Number(it.total_harga_item) || 0;
+    const unitPrice = Number(it.harga_satuan) > 0
+      ? Number(it.harga_satuan)
+      : (qtyNum > 0 ? Math.round(totalNum / qtyNum) : totalNum);
+    return `
+    <tr>
+      <td>${it.nama_item_snapshot}</td>
+      <td>${it.spesifikasi_catatan || "-"}</td>
+      <td>${it.qty} ${getUnitLabel(it.tipe_hitung)}</td>
+      <td>${fmtRp(unitPrice)}</td>
+      <td>${fmtRp(totalNum)}</td>
+    </tr>
+  `;
+  }).join("");
+
+  $("notaSubtotal").textContent = fmtRp(order.subtotal);
+  $("notaDesain").textContent = fmtRp(order.biaya_desain);
+  $("notaDiskon").textContent = "- " + fmtRp(order.diskon);
+  $("notaGrandTotal").textContent = fmtRp(order.grand_total);
+  $("notaBayar").textContent = fmtRp(order.nominal_bayar);
+  $("notaSisa").textContent = fmtRp(order.sisa_tagihan);
+
+  renderNotaPaymentBox();
+  setActiveWaTemplate(defaultTpl);
+  $("notaModal").classList.remove("hidden");
+}
+
+function restorePageTitle() {
+  if (state.defaultPageTitle) document.title = state.defaultPageTitle;
+}
+
+function bindNotaEvents() {
+  document.querySelectorAll(".wa-pill").forEach((pill) => {
+    pill.addEventListener("click", () => setActiveWaTemplate(pill.getAttribute("data-tpl")));
+  });
+
+  window.addEventListener("afterprint", restorePageTitle);
+
+  $("btnPrintNotaPdf").addEventListener("click", () => {
+    const prevTitle = document.title;
+    const pdfName = buildPdfFilenameBase(state.activeNota);
+    document.title = pdfName;
+    window.print();
+    setTimeout(() => {
+      if (document.title === pdfName) {
+        document.title = prevTitle || state.defaultPageTitle;
       }
+    }, 1000);
+  });
+
+  $("btnCloseNota").addEventListener("click", () => {
+    restorePageTitle();
+    $("notaModal").classList.add("hidden");
+  });
+
+  $("btnWaNota").addEventListener("click", () => {
+    const ord = state.activeNota;
+    if (!ord) return;
+    const rawWa = String(ord.no_wa || "").replace(/\D/g, "");
+    const waNorm = rawWa.startsWith("0") ? "62" + rawWa.slice(1) : rawWa;
+    const msg = $("waPreviewText").value || buildWaMessage(ord, state.activeWaTemplate);
+    const text = encodeURIComponent(msg);
+    const url = waNorm ? `https://wa.me/${waNorm}?text=${text}` : `https://wa.me/?text=${text}`;
+    window.open(url, "_blank");
+  });
+}
+
+function getOrderSortTime(o) {
+  const raw = String((o && (o.tanggal_order || o.deadline)) || "").trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    return new Date(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4] || 0),
+      Number(m[5] || 0),
+      Number(m[6] || 0)
+    ).getTime();
+  }
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function renderOrdersTable() {
+  const q = ($("searchOrder").value || "").toLowerCase();
+  const selectedDate = $("filterTanggalOrder") ? ($("filterTanggalOrder").value || "") : "";
+
+  const filtered = state.orders
+    .filter((o) => {
+      const matchText = String(o.no_nota).toLowerCase().includes(q)
+        || String(o.nama_pelanggan).toLowerCase().includes(q);
+      const matchDate = !selectedDate || extractYmd(o.tanggal_order) === selectedDate;
+      return matchText && matchDate;
     })
-  });
-
-  const data = await resp.json();
-  if (!resp.ok) {
-    const errMsg = data?.error?.message || `HTTP ${resp.status}`;
-    throw new Error("Gemini API Error: " + errMsg);
-  }
-
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-  return JSON.parse(cleaned);
-}
-
-function parsePlainPriceLines(rawText) {
-  const defaultCat = $("plDefaultKategori")?.value || "Cetak A3";
-  const lines = String(rawText || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const items = [];
-
-  lines.forEach((line) => {
-    if (line.includes("|")) {
-      const parts = line.split("|").map((p) => p.trim());
-      const nama = parts[0];
-      const dasar = parseMoney(parts[1] || "0");
-      const grosir = parseMoney(parts[2] || "0");
-      if (nama && dasar > 0) {
-        items.push({
-          kategori: defaultCat,
-          nama_produk: nama,
-          tipe_hitung: "LEMBAR",
-          modal_dasar: dasar,
-          modal_grosir: grosir
-        });
-      }
-      return;
-    }
-
-    const nums = [...line.matchAll(/\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,7}\b/g)]
-      .map((m) => parseMoney(m[0]))
-      .filter((n) => n >= 500);
-    if (nums.length > 0) {
-      const firstNumMatch = line.match(/\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,7}\b/);
-      const nama = firstNumMatch
-        ? line.slice(0, firstNumMatch.index).replace(/[:\-–|]+$/, "").trim()
-        : line;
-      if (nama) {
-        items.push({
-          kategori: defaultCat,
-          nama_produk: nama,
-          tipe_hitung: "LEMBAR",
-          modal_dasar: nums[0],
-          modal_grosir: nums.length > 1 ? nums[nums.length - 1] : 0
-        });
-      }
-    }
-  });
-
-  return items;
-}
-
-async function runBrowserOcrFallback(dataUrl) {
-  if (!window.Tesseract) {
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Gagal memuat pustaka OCR browser."));
-      document.head.appendChild(script);
+    .slice()
+    .sort((a, b) => {
+      const diff = getOrderSortTime(b) - getOrderSortTime(a);
+      if (diff !== 0) return diff;
+      return String(b.no_nota || "").localeCompare(String(a.no_nota || ""));
     });
+
+  const tbody = $("ordersBody");
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">Belum ada data order</td></tr>';
+    return;
   }
-  const result = await window.Tesseract.recognize(dataUrl, "ind+eng");
-  return result?.data?.text || "";
+
+  tbody.innerHTML = filtered.map((o) => {
+    const badgeClass = o.status_bayar === "LUNAS"
+      ? "lunas"
+      : (o.status_bayar === "DP" ? "dp" : "");
+    const statusOpts = PROD_STATUSES.map((st) =>
+      `<option value="${st}" ${o.status_produksi === st ? "selected" : ""}>${st}</option>`
+    ).join("");
+    const lunasiBtn = Number(o.sisa_tagihan) > 0
+      ? `<button type="button" class="btn btn-primary btn-sm" onclick="openBillingWaPreview('${o.no_nota}')">Lunasi</button>`
+      : "";
+    const tglTampil = String(o.tanggal_order || "-").slice(0, 16);
+
+    return `
+      <tr>
+        <td>
+          <strong>${o.no_nota}</strong>
+          <div class="row-sub">${tglTampil}</div>
+        </td>
+        <td>${o.nama_pelanggan}</td>
+        <td>
+          <div>${fmtRp(o.grand_total)}</div>
+          <small class="row-sub">Sisa: ${fmtRp(o.sisa_tagihan)}</small>
+        </td>
+        <td><span class="badge ${badgeClass}">${o.status_bayar}</span></td>
+        <td>
+          <select class="status-select" onchange="changeOrderStatus('${o.no_nota}', this.value)">
+            ${statusOpts}
+          </select>
+        </td>
+        <td class="nowrap-cell">
+          <button type="button" class="btn btn-sm" onclick="previewOrderNota('${o.no_nota}')">Preview</button>
+          <button type="button" class="btn btn-sm" onclick="editOrderData('${o.no_nota}')">Edit</button>
+          ${lunasiBtn}
+        </td>
+      </tr>
+    `;
+  }).join("");
 }
 
-function bindPricelistEvents() {
-  const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE_KEY) || "";
-  if ($("plGeminiApiKey") && savedKey) {
-    $("plGeminiApiKey").value = savedKey;
+window.previewOrderNota = function (noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (!ord) return;
+  const tpl = ord.status_produksi === "SIAP_AMBIL"
+    ? "siap_ambil"
+    : (Number(ord.sisa_tagihan) > 0 && ord.status_produksi !== "ANTRE_DESAIN"
+      ? "pelunasan"
+      : "konfirmasi");
+  openNotaModal(ord, tpl);
+};
+
+window.reopenNota = window.previewOrderNota;
+
+function getOrderSubtotal(noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  const items = (ord && Array.isArray(ord.items) && ord.items.length > 0)
+    ? ord.items
+    : state.details.filter((d) => d.no_nota === noNota);
+  const itemSum = items.reduce((acc, it) => acc + (Number(it.total_harga_item) || 0), 0);
+  if (itemSum > 0) return itemSum;
+  if (ord) {
+    return Math.max(
+      0,
+      Number(ord.subtotal || 0) || (Number(ord.grand_total || 0) - Number(ord.biaya_desain || 0) + Number(ord.diskon || 0))
+    );
   }
+  return 0;
+}
 
-  $("btnSaveGeminiKey")?.addEventListener("click", () => {
-    const key = ($("plGeminiApiKey")?.value || "").trim();
-    if (!key) {
-      localStorage.removeItem(GEMINI_KEY_STORAGE_KEY);
-      setPlStatus("Gemini API Key dihapus dari penyimpanan lokal.", "");
-      return;
-    }
-    localStorage.setItem(GEMINI_KEY_STORAGE_KEY, key);
-    setPlStatus("Gemini API Key tersimpan di browser lokal.", "success");
+function updateEditOrderPreview() {
+  const noNota = $("editOrderNoNota") ? $("editOrderNoNota").value.trim() : "";
+  if (!noNota) return;
+  const subtotal = getOrderSubtotal(noNota);
+  const desain = getMoneyInput("editOrderDesain");
+  const diskon = getMoneyInput("editOrderDiskon");
+  const grandTotal = Math.max(0, subtotal + desain - diskon);
+  const bayar = Math.min(grandTotal, getMoneyInput("editOrderBayar"));
+  const sisa = Math.max(0, grandTotal - bayar);
+
+  if ($("editOrderCalcDesc")) {
+    $("editOrderCalcDesc").textContent = `Subtotal: ${fmtRp(subtotal)}`;
+  }
+  if ($("editOrderCalcTotal")) {
+    $("editOrderCalcTotal").textContent = `Total: ${fmtRp(grandTotal)} | Sisa: ${fmtRp(sisa)}`;
+  }
+}
+
+function resetEditOrderForm() {
+  if ($("formEditOrder")) $("formEditOrder").reset();
+  if ($("editOrderNoNota")) $("editOrderNoNota").value = "";
+  if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = "-";
+  if ($("editOrderCard")) $("editOrderCard").classList.add("hidden");
+}
+
+window.editOrderData = function (noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (!ord) return;
+
+  if ($("editOrderCard")) $("editOrderCard").classList.remove("hidden");
+  if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = noNota;
+  if ($("editOrderNoNota")) $("editOrderNoNota").value = noNota;
+  if ($("editOrderNama")) $("editOrderNama").value = ord.nama_pelanggan || "";
+  if ($("editOrderWa")) $("editOrderWa").value = ord.no_wa || "";
+  if ($("editOrderDeadline")) $("editOrderDeadline").value = ord.deadline || "";
+  setMoneyInput("editOrderDesain", ord.biaya_desain || 0);
+  setMoneyInput("editOrderDiskon", ord.diskon || 0);
+  setMoneyInput("editOrderBayar", ord.nominal_bayar || 0);
+  if ($("editOrderMetode")) $("editOrderMetode").value = ord.metode_bayar || "Tunai";
+  if ($("editOrderStatusProd")) $("editOrderStatusProd").value = ord.status_produksi || "ANTRE_DESAIN";
+
+  updateEditOrderPreview();
+  if ($("editOrderCard")) {
+    $("editOrderCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  if ($("editOrderNama")) $("editOrderNama").focus();
+};
+
+function bindOrderEditEvents() {
+  if ($("btnResetEditOrder")) {
+    $("btnResetEditOrder").addEventListener("click", resetEditOrderForm);
+  }
+  ["editOrderDesain", "editOrderDiskon", "editOrderBayar"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("input", updateEditOrderPreview);
   });
 
-  $("plMitraSelect")?.addEventListener("change", () => {
-    updatePlNewMitraVisibility();
-    recalculateAllPlRows();
-    renderPlPreviewTable();
-  });
+  if ($("formEditOrder")) {
+    $("formEditOrder").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const noNota = ($("editOrderNoNota") ? $("editOrderNoNota").value : "").trim();
+      const ord = state.orders.find((o) => o.no_nota === noNota);
+      if (!ord) return;
 
-  $("plNewMitraNama")?.addEventListener("input", updatePlSummary);
-
-  $("plMarginMode")?.addEventListener("change", () => {
-    const isPct = $("plMarginMode").value === "PERCENT";
-    if ($("plMarginUnit")) $("plMarginUnit").textContent = isPct ? "%" : "Rp";
-    if ($("plMarginValue")) $("plMarginValue").value = isPct ? "30" : "2.000";
-  });
-
-  $("plMarginValue")?.addEventListener("input", () => {
-    if ($("plMarginMode")?.value === "FIXED") {
-      $("plMarginValue").value = fmtNum(parseMoney($("plMarginValue").value));
-    }
-  });
-
-  $("btnRecalcMargin")?.addEventListener("click", () => {
-    recalculateAllPlRows();
-    renderPlPreviewTable();
-  });
-
-  $("btnAddBlankPriceRow")?.addEventListener("click", () => {
-    const defaultCat = $("plDefaultKategori")?.value || "Cetak A3";
-    state.plRows.push({
-      selected: true,
-      kategori: defaultCat,
-      nama_produk: "Item Baru",
-      tipe_hitung: "LEMBAR",
-      modal_dasar: 5000,
-      modal_grosir: 4000,
-      harga_jual_dasar: 6500,
-      harga_jual_grosir: 5500,
-      target_id_produk: "",
-      manual_target: false
-    });
-    recalculateAllPlRows();
-    renderPlPreviewTable();
-  });
-
-  $("plImageInput")?.addEventListener("change", async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    try {
-      const parts = await fileToBase64Parts(file);
-      state.plImageBase64 = parts.base64;
-      state.plImageMime = parts.mimeType;
-      if ($("plImagePreview")) $("plImagePreview").src = parts.dataUrl;
-      if ($("plImageName")) $("plImageName").textContent = file.name;
-      $("plImagePreviewWrap")?.classList.remove("hidden");
-      setPlStatus("Gambar siap dianalisis. Klik tombol 'Analisis Gambar Daftar Harga'.", "");
-    } catch (err) {
-      setPlStatus(err.message, "error");
-    }
-  });
-
-  $("btnPlClearImage")?.addEventListener("click", () => {
-    state.plImageBase64 = "";
-    if ($("plImageInput")) $("plImageInput").value = "";
-    $("plImagePreviewWrap")?.classList.add("hidden");
-    setPlStatus("");
-  });
-
-  $("btnToggleRawTextBox")?.addEventListener("click", () => {
-    $("plRawTextWrap")?.classList.toggle("hidden");
-  });
-
-  $("btnParseRawText")?.addEventListener("click", () => {
-    const raw = $("plRawTextInput")?.value || "";
-    const extracted = normalizeExtractedItems(parsePlainPriceLines(raw));
-    if (extracted.length === 0) {
-      setPlStatus("Tidak ditemukan baris harga yang valid. Gunakan format: Nama Item | Harga Dasar | Harga Grosir", "error");
-      return;
-    }
-    state.plRows = extracted;
-    recalculateAllPlRows();
-    renderPlPreviewTable();
-    setPlStatus(`Berhasil memproses ${extracted.length} item dari teks daftar harga.`, "success");
-  });
-
-  $("btnAnalyzePriceImage")?.addEventListener("click", async () => {
-    if (!state.plImageBase64) {
-      alert("Silakan upload gambar daftar harga mitra terlebih dahulu.");
-      return;
-    }
-    const apiKey = ($("plGeminiApiKey")?.value || localStorage.getItem(GEMINI_KEY_STORAGE_KEY) || "").trim();
-    const btn = $("btnAnalyzePriceImage");
-    if (btn) btn.disabled = true;
-
-    try {
-      if (apiKey) {
-        setPlStatus("Menganalisis tabel & varian harga brosur menggunakan Gemini Vision...", "");
-        const parsed = await analyzeWithGeminiVision(state.plImageBase64, state.plImageMime, apiKey);
-
-        // Jika nama mitra terdeteksi di gambar dan opsi "+ Tambah Mitra Baru" dipilih, isi otomatis
-        if (parsed.nama_mitra_terdeteksi && $("plMitraSelect")?.value === "__NEW__") {
-          if ($("plNewMitraNama") && !$("plNewMitraNama").value.trim()) {
-            $("plNewMitraNama").value = parsed.nama_mitra_terdeteksi;
-          }
-          if (parsed.no_wa_mitra && $("plNewMitraWa") && !$("plNewMitraWa").value.trim()) {
-            $("plNewMitraWa").value = parsed.no_wa_mitra;
-          }
-        }
-
-        const normalized = normalizeExtractedItems(parsed.items || []);
-        if (normalized.length === 0) {
-          throw new Error("Tidak ada daftar harga yang terbaca dari gambar.");
-        }
-        state.plRows = normalized;
-        recalculateAllPlRows();
-        renderPlPreviewTable();
-        setPlStatus(
-          `Analisis selesai: ${normalized.length} item harga berhasil diekstrak & dihitung marginnya.`,
-          "success"
-        );
-      } else {
-        setPlStatus("Gemini API Key kosong — menjalankan OCR browser (proses sekitar 10-20 detik)...", "");
-        const dataUrl = `data:${state.plImageMime};base64,${state.plImageBase64}`;
-        const ocrText = await runBrowserOcrFallback(dataUrl);
-        $("plRawTextWrap")?.classList.remove("hidden");
-        if ($("plRawTextInput")) $("plRawTextInput").value = ocrText;
-
-        const normalized = normalizeExtractedItems(parsePlainPriceLines(ocrText));
-        if (normalized.length > 0) {
-          state.plRows = normalized;
-          recalculateAllPlRows();
-          renderPlPreviewTable();
-          setPlStatus(
-            `OCR selesai: ${normalized.length} baris harga terdeteksi. Silakan periksa hasil atau isi Gemini API Key untuk ekstraksi tabel brosur yang lebih presisi.`,
-            "success"
-          );
-        } else {
-          setPlStatus(
-            "Teks OCR berhasil diambil di kotak bawah, namun format tabel kolom belum terbaca otomatis. Rapikan baris dengan format 'Nama Item | Harga Dasar | Harga Grosir' lalu klik 'Proses Teks ke Tabel', atau masukkan Gemini API Key.",
-            "error"
-          );
-        }
-      }
-    } catch (err) {
-      setPlStatus(err.message, "error");
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  });
-
-  $("plCheckAllHeader")?.addEventListener("change", (e) => {
-    const checked = Boolean(e.target.checked);
-    state.plRows.forEach((r) => { r.selected = checked; });
-    renderPlPreviewTable();
-  });
-
-  $("btnPlSelectAll")?.addEventListener("click", () => {
-    state.plRows.forEach((r) => { r.selected = true; });
-    if ($("plCheckAllHeader")) $("plCheckAllHeader").checked = true;
-    renderPlPreviewTable();
-  });
-
-  $("btnPlUnselectAll")?.addEventListener("click", () => {
-    state.plRows.forEach((r) => { r.selected = false; });
-    if ($("plCheckAllHeader")) $("plCheckAllHeader").checked = false;
-    renderPlPreviewTable();
-  });
-
-  $("btnSaveAnalyzedCatalog")?.addEventListener("click", async () => {
-    const selectedRows = state.plRows.filter((r) => r.selected && r.nama_produk && r.harga_jual_dasar > 0);
-    if (selectedRows.length === 0) {
-      alert("Pilih minimal 1 baris produk dengan harga jual > 0 untuk disimpan ke katalog.");
-      return;
-    }
-
-    let mitraId = $("plMitraSelect")?.value || "";
-    if (!mitraId) {
-      alert("Pilih Mitra Produksi terlebih dahulu (atau pilih '+ Tambah Mitra Baru...').");
-      $("plMitraSelect")?.focus();
-      return;
-    }
-
-    const btn = $("btnSaveAnalyzedCatalog");
-    if (btn) btn.disabled = true;
-
-    try {
-      // Jika memilih "+ Tambah Mitra Baru...", buat dan simpan mitra terlebih dahulu
-      if (mitraId === "__NEW__") {
-        const namaMitraBaru = ($("plNewMitraNama")?.value || "").trim();
-        if (!namaMitraBaru) {
-          alert("Isi nama mitra baru terlebih dahulu.");
-          $("plNewMitraNama")?.focus();
-          return;
-        }
-        const newPartner = {
-          id_mitra: "MTR-" + Date.now().toString().slice(-4),
-          nama_mitra: namaMitraBaru,
-          no_wa: ($("plNewMitraWa")?.value || "").trim(),
-          layanan: ($("plNewMitraLayanan")?.value || "").trim() || "Print A3+ & Digital Printing",
-          jam_kerja: "",
-          aktif: true
-        };
-        state.partners.unshift(newPartner);
-        savePartners();
-        mitraId = newPartner.id_mitra;
-        populatePartnerSelect($("katMitraId")?.value || "");
-        populatePlMitraSelect(mitraId);
-        renderPartnersTable();
-
-        if (API_URL) {
-          const pRes = await postApi({ action: "upsertPartner", ...newPartner });
-          if (pRes && pRes.ok === false) throw new Error(pRes.error);
-        }
+      const namaTrim = ($("editOrderNama") ? $("editOrderNama").value : "").trim();
+      if (!namaTrim) {
+        alert("Nama pelanggan wajib diisi.");
+        if ($("editOrderNama")) $("editOrderNama").focus();
+        return;
       }
 
-      let updatedCount = 0;
-      let createdCount = 0;
+      const subtotal = getOrderSubtotal(noNota);
+      const biayaDesain = getMoneyInput("editOrderDesain");
+      const diskon = getMoneyInput("editOrderDiskon");
+      const grandTotal = Math.max(0, subtotal + biayaDesain - diskon);
+      const nominalBayar = Math.min(grandTotal, getMoneyInput("editOrderBayar"));
+      const sisaTagihan = Math.max(0, grandTotal - nominalBayar);
+      const statusBayar = sisaTagihan === 0 && grandTotal > 0
+        ? "LUNAS"
+        : (nominalBayar > 0 ? "DP" : "BELUM_BAYAR");
 
-      for (let i = 0; i < selectedRows.length; i++) {
-        const row = selectedRows[i];
-        const existingProd = row.target_id_produk
-          ? state.katalog.find((k) => k.id_produk === row.target_id_produk)
-          : null;
+      ord.nama_pelanggan = namaTrim;
+      ord.no_wa = ($("editOrderWa") ? $("editOrderWa").value : "").trim();
+      ord.deadline = ($("editOrderDeadline") ? $("editOrderDeadline").value : "").trim();
+      ord.subtotal = subtotal;
+      ord.biaya_desain = biayaDesain;
+      ord.diskon = diskon;
+      ord.grand_total = grandTotal;
+      ord.nominal_bayar = nominalBayar;
+      ord.sisa_tagihan = sisaTagihan;
+      ord.status_bayar = statusBayar;
+      if ($("editOrderMetode")) ord.metode_bayar = $("editOrderMetode").value;
+      if ($("editOrderStatusProd")) ord.status_produksi = $("editOrderStatusProd").value;
 
-        const idProduk = existingProd
-          ? existingProd.id_produk
-          : `PRD-${Date.now().toString().slice(-4)}${String(i + 1).padStart(2, "0")}`;
+      const btnSimpan = $("btnSimpanEditOrder");
+      if (btnSimpan) btnSimpan.disabled = true;
 
-        const catalogItem = {
-          id_produk: idProduk,
-          kategori: formatCategoryLabel(row.kategori),
-          nama_produk: row.nama_produk.trim(),
-          tipe_hitung: row.tipe_hitung || "LEMBAR",
-          harga_dasar: Math.round(Number(row.harga_jual_dasar || 0)),
-          harga_grosir_min10: Math.round(Number(row.harga_jual_grosir || 0)),
-          id_bahan_terkait: existingProd ? (existingProd.id_bahan_terkait || "") : "",
-          id_mitra: mitraId,
-          aktif: true
-        };
-
-        const idx = state.katalog.findIndex((k) => k.id_produk === idProduk);
-        if (idx >= 0) {
-          state.katalog[idx] = catalogItem;
-          updatedCount += 1;
-        } else {
-          state.katalog.unshift(catalogItem);
-          createdCount += 1;
-        }
-
+      try {
         if (API_URL) {
-          const res = await postApi({ action: "upsertProduct", ...catalogItem });
+          const res = await postApi({
+            action: "updateOrder",
+            no_nota: noNota,
+            nama_pelanggan: ord.nama_pelanggan,
+            no_wa: ord.no_wa,
+            deadline: ord.deadline,
+            subtotal: ord.subtotal,
+            biaya_desain: ord.biaya_desain,
+            diskon: ord.diskon,
+            grand_total: ord.grand_total,
+            nominal_bayar: ord.nominal_bayar,
+            sisa_tagihan: ord.sisa_tagihan,
+            status_bayar: ord.status_bayar,
+            metode_bayar: ord.metode_bayar,
+            status_produksi: ord.status_produksi
+          });
           if (res && res.ok === false) {
-            throw new Error(res.error || `Gagal menyimpan ${catalogItem.nama_produk}`);
+            throw new Error(res.error || "Gagal menyimpan ke Google Sheets.");
           }
         }
+        renderOrdersTable();
+        renderFinanceTab();
+        if (state.activeNota && state.activeNota.no_nota === noNota) {
+          openNotaModal(ord, state.activeWaTemplate || "konfirmasi");
+        }
+        resetEditOrderForm();
+        alert(`Order ${noNota} berhasil disimpan dan disinkronkan.`);
+      } catch (err) {
+        renderOrdersTable();
+        renderFinanceTab();
+        alert("Perubahan tersimpan lokal, namun gagal sinkron ke Google Sheets: " + err.message);
+      } finally {
+        if (btnSimpan) btnSimpan.disabled = false;
       }
+    });
+  }
+}
 
-      populateProdukSelect();
-      renderInventoryTab();
-      recalculateAllPlRows();
-      renderPlPreviewTable();
+window.changeOrderStatus = async function (noNota, statusBaru) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (ord) ord.status_produksi = statusBaru;
+  await postApi({ action: "updateStatus", no_nota: noNota, status_produksi: statusBaru });
+};
 
-      const partnerObj = getPartnerById(mitraId);
-      const partnerName = partnerObj ? partnerObj.nama_mitra : mitraId;
-      setPlStatus(
-        `Berhasil menyimpan ke Katalog & Google Sheets untuk Mitra "${partnerName}" (${updatedCount} produk diperbarui, ${createdCount} produk baru).`,
-        "success"
-      );
-      alert(
-        `Selesai! ${updatedCount} produk diperbarui & ${createdCount} produk baru ditambahkan ke Katalog (Mitra: ${partnerName}).`
-      );
-    } catch (err) {
-      setPlStatus("Gagal menyimpan ke Google Sheets: " + err.message, "error");
-      alert("Gagal menyimpan ke Google Sheets: " + err.message);
-    } finally {
-      if (btn) btn.disabled = false;
+window.openBillingWaPreview = function (noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (!ord) return;
+  openNotaModal(ord, "pelunasan");
+  setTimeout(() => {
+    const waBox = $("waPreviewText");
+    if (waBox) {
+      waBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      waBox.focus();
+    }
+  }, 50);
+};
+
+window.payRemaining = async function (noNota, sisa) {
+  const input = prompt(`Catat pembayaran untuk ${noNota} (Sisa: ${fmtRp(sisa)}):`, fmtNum(sisa));
+  if (!input) return;
+  const nominal = Math.min(Number(sisa), Math.max(0, parseMoney(input)));
+  if (nominal <= 0) return;
+
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (ord) {
+    ord.nominal_bayar = Number(ord.nominal_bayar || 0) + nominal;
+    ord.sisa_tagihan = Math.max(0, Number(ord.grand_total || 0) - ord.nominal_bayar);
+    ord.status_bayar = ord.sisa_tagihan === 0 ? "LUNAS" : "DP";
+    state.pembayaran.unshift({
+      id_bayar: "PAY-" + Date.now().toString().slice(-6),
+      no_nota: noNota,
+      tanggal_bayar: formatLocalDateTime(new Date()),
+      jenis_bayar: ord.sisa_tagihan === 0 ? "PELUNASAN" : "CICILAN",
+      nominal,
+      metode: ord.metode_bayar || "Tunai"
+    });
+  }
+
+  if (API_URL) {
+    await postApi({
+      action: "addPayment",
+      no_nota: noNota,
+      nominal,
+      metode: ord ? (ord.metode_bayar || "Tunai") : "Tunai"
+    });
+  }
+
+  renderOrdersTable();
+  renderFinanceTab();
+};
+
+
+function getFilteredKatalogList() {
+  const q = ($("searchKatalog").value || "").trim().toLowerCase();
+  const cat = $("filterKatalogKategori").value || "ALL";
+  return state.katalog.filter((p) => {
+    const matchCat = cat === "ALL" || normCat(p.kategori) === normCat(cat);
+    if (!matchCat) return false;
+    if (!q) return true;
+    const partner = getPartnerById(p.id_mitra);
+    return String(p.nama_produk || "").toLowerCase().includes(q)
+      || String(p.id_produk || "").toLowerCase().includes(q)
+      || String(p.kategori || "").toLowerCase().includes(q)
+      || String(partner?.nama_mitra || "").toLowerCase().includes(q);
+  });
+}
+
+function renderInventoryTab() {
+  const filtered = getFilteredKatalogList();
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / state.katalogPageSize));
+  state.katalogPage = Math.min(Math.max(1, state.katalogPage), totalPages);
+
+  const startIdx = state.katalogShowAll ? 0 : (state.katalogPage - 1) * state.katalogPageSize;
+  const visibleRows = state.katalogShowAll
+    ? filtered
+    : filtered.slice(startIdx, startIdx + state.katalogPageSize);
+
+  const katBody = $("katalogTableBody");
+  if (visibleRows.length === 0) {
+    katBody.innerHTML = '<tr><td colspan="4" class="empty-cell">Tidak ada produk sesuai filter</td></tr>';
+  } else {
+    katBody.innerHTML = visibleRows.map((p) => {
+      const partner = getPartnerById(p.id_mitra);
+      const partnerSub = partner
+        ? `<div class="row-sub">Mitra: ${partner.nama_mitra}${partner.jam_kerja ? ` • ${partner.jam_kerja}` : ""}</div>`
+        : "";
+      return `
+        <tr>
+          <td>
+            <strong>${p.nama_produk}</strong>
+            <div class="row-sub">${p.id_produk} • ${formatCategoryLabel(p.kategori)}</div>
+            ${partnerSub}
+          </td>
+          <td><span class="badge">${p.tipe_hitung}</span></td>
+          <td>${fmtRp(p.harga_dasar)} / ${getUnitLabel(p.tipe_hitung)}</td>
+          <td><button type="button" class="btn btn-sm" onclick="editKatalog('${p.id_produk}')">Edit</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const pageInfoEl = $("katalogPageInfo");
+  if (totalItems === 0) {
+    pageInfoEl.textContent = "0 produk";
+  } else if (state.katalogShowAll) {
+    pageInfoEl.textContent = `Menampilkan semua (${totalItems} produk)`;
+  } else {
+    const endIdx = Math.min(startIdx + state.katalogPageSize, totalItems);
+    pageInfoEl.textContent = `Hal ${state.katalogPage}/${totalPages} (${startIdx + 1}-${endIdx} dari ${totalItems})`;
+  }
+
+  $("btnPrevKatalogPage").disabled = state.katalogShowAll || state.katalogPage <= 1;
+  $("btnNextKatalogPage").disabled = state.katalogShowAll || state.katalogPage >= totalPages;
+  $("btnToggleKatalogLimit").textContent = state.katalogShowAll
+    ? "Ringkas (5/hal)"
+    : "Tampilkan Semua";
+
+  $("stokTableBody").innerHTML = state.stok.map((s) => {
+    const cur = Number(s.stok_saat_ini || 0);
+    const min = Number(s.batas_minimum || 0);
+    let stLabel = "AMAN";
+    let stClass = "aman";
+    if (cur <= 0) { stLabel = "HABIS"; stClass = "habis"; }
+    else if (cur <= min) { stLabel = "MENIPIS"; stClass = "menipis"; }
+
+    return `
+      <tr>
+        <td>
+          <strong>${s.nama_bahan}</strong>
+          <div class="row-sub">${s.id_bahan}</div>
+        </td>
+        <td><strong>${cur}</strong> / ${min} ${s.satuan_stok}</td>
+        <td><span class="badge ${stClass}">${stLabel}</span></td>
+        <td class="nowrap-cell">
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', -1)">-1</button>
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 1)">+1</button>
+          <button type="button" class="btn btn-sm" onclick="adjustStockUI('${s.id_bahan}', 10)">+10</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+window.editKatalog = function (idProduk) {
+  const p = state.katalog.find((item) => item.id_produk === idProduk);
+  if (!p) return;
+  $("katIdProduk").value = p.id_produk;
+  $("katKategori").value = formatCategoryLabel(p.kategori);
+  $("katNama").value = p.nama_produk;
+  populateUnitTypeSelect(p.tipe_hitung);
+  setMoneyInput("katHargaDasar", p.harga_dasar);
+  setMoneyInput("katHargaGrosir", p.harga_grosir_min10 || 0);
+  $("katIdBahan").value = p.id_bahan_terkait || "";
+  populatePartnerSelect(p.id_mitra || "");
+};
+
+function resetKatalogForm() {
+  $("formKatalog").reset();
+  $("katIdProduk").value = "";
+  populateUnitTypeSelect("LUAS_M2");
+  setMoneyInput("katHargaDasar", 15000);
+  setMoneyInput("katHargaGrosir", 0);
+  populatePartnerSelect("");
+}
+
+window.adjustStockUI = async function (idBahan, delta) {
+  const s = state.stok.find((item) => item.id_bahan === idBahan);
+  if (!s) return;
+  s.stok_saat_ini = Math.max(0, Number(s.stok_saat_ini || 0) + Number(delta));
+  renderInventoryTab();
+  await postApi({ action: "adjustStock", id_bahan: idBahan, delta });
+};
+
+function bindInventoryEvents() {
+  $("searchOrder").addEventListener("input", renderOrdersTable);
+  if ($("filterTanggalOrder")) {
+    $("filterTanggalOrder").addEventListener("change", renderOrdersTable);
+  }
+  if ($("btnResetTanggalOrder")) {
+    $("btnResetTanggalOrder").addEventListener("click", () => {
+      if ($("filterTanggalOrder")) $("filterTanggalOrder").value = "";
+      renderOrdersTable();
+    });
+  }
+
+  $("searchKatalog").addEventListener("input", () => {
+    state.katalogPage = 1;
+    renderInventoryTab();
+  });
+  $("filterKatalogKategori").addEventListener("change", () => {
+    state.katalogPage = 1;
+    renderInventoryTab();
+  });
+  $("btnPrevKatalogPage").addEventListener("click", () => {
+    state.katalogPage = Math.max(1, state.katalogPage - 1);
+    renderInventoryTab();
+  });
+  $("btnNextKatalogPage").addEventListener("click", () => {
+    state.katalogPage += 1;
+    renderInventoryTab();
+  });
+  $("btnToggleKatalogLimit").addEventListener("click", () => {
+    state.katalogShowAll = !state.katalogShowAll;
+    state.katalogPage = 1;
+    renderInventoryTab();
+  });
+
+  $("btnResetKatalog").addEventListener("click", resetKatalogForm);
+
+  $("formKatalog").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const idVal = $("katIdProduk").value.trim()
+      || ("PRD-" + Date.now().toString().slice(-4));
+    const item = {
+      id_produk: idVal,
+      kategori: formatCategoryLabel($("katKategori").value),
+      nama_produk: $("katNama").value.trim(),
+      tipe_hitung: $("katTipeHitung").value,
+      harga_dasar: getMoneyInput("katHargaDasar"),
+      harga_grosir_min10: getMoneyInput("katHargaGrosir"),
+      id_bahan_terkait: $("katIdBahan").value.trim(),
+      id_mitra: $("katMitraId")?.value || "",
+      aktif: true
+    };
+
+    const idx = state.katalog.findIndex((k) => k.id_produk === idVal);
+    if (idx >= 0) state.katalog.splice(idx, 1);
+    state.katalog.unshift(item);
+    state.katalogPage = 1;
+
+    await postApi({ action: "upsertProduct", ...item });
+    populateProdukSelect();
+    renderInventoryTab();
+    resetKatalogForm();
+  });
+
+  $("formTambahStok").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const idBahan = $("stokIdBahan").value.trim();
+    const row = {
+      id_bahan: idBahan,
+      nama_bahan: $("stokNamaBahan").value.trim(),
+      satuan_stok: $("stokSatuan").value.trim() || "pcs",
+      stok_saat_ini: Number($("stokAwal").value || 0),
+      batas_minimum: Number($("stokMin").value || 0)
+    };
+    const idx = state.stok.findIndex((s) => s.id_bahan === idBahan);
+    if (idx >= 0) state.stok.splice(idx, 1);
+    state.stok.unshift(row);
+    renderInventoryTab();
+    $("formTambahStok").reset();
+  });
+}
+
+function renderPaymentMethodsTable() {
+  const body = $("paymentMethodsBody");
+  if (!state.paymentMethods || state.paymentMethods.length === 0) {
+    body.innerHTML = '<tr><td colspan="4" class="empty-cell">Belum ada rekening/metode tersimpan</td></tr>';
+    return;
+  }
+
+  body.innerHTML = state.paymentMethods.map((m) => {
+    const isActive = m.aktif !== false;
+    const an = m.atas_nama ? `<div class="row-sub">a.n. ${m.atas_nama}</div>` : "";
+    const stBadge = isActive
+      ? '<span class="badge aman">Aktif</span>'
+      : '<span class="badge">Nonaktif</span>';
+    const toggleLabel = isActive ? "Nonaktifkan" : "Aktifkan";
+
+    return `
+      <tr>
+        <td><strong>${m.kanal}</strong></td>
+        <td><strong>${m.nomor}</strong>${an}</td>
+        <td>${stBadge}</td>
+        <td class="nowrap-cell">
+          <button type="button" class="btn btn-sm" onclick="togglePaymentMethodActive('${m.id}')">${toggleLabel}</button>
+          <button type="button" class="btn btn-sm" onclick="editPaymentMethod('${m.id}')">Edit</button>
+          <button type="button" class="btn btn-sm" onclick="deletePaymentMethod('${m.id}')">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+window.togglePaymentMethodActive = function (id) {
+  const m = state.paymentMethods.find((item) => item.id === id);
+  if (!m) return;
+  m.aktif = !(m.aktif !== false);
+  savePaymentMethods();
+  renderPaymentMethodsTable();
+  renderNotaPaymentBox();
+  if (state.activeNota && state.activeWaTemplate === "pelunasan") {
+    setActiveWaTemplate("pelunasan");
+  }
+};
+
+window.editPaymentMethod = function (id) {
+  const m = state.paymentMethods.find((item) => item.id === id);
+  if (!m) return;
+  $("payEditId").value = m.id;
+  $("payKanal").value = m.kanal;
+  $("payNomor").value = m.nomor;
+  $("payAtasNama").value = m.atas_nama || "";
+  $("payAktif").value = String(m.aktif !== false);
+};
+
+window.deletePaymentMethod = function (id) {
+  state.paymentMethods = state.paymentMethods.filter((item) => item.id !== id);
+  savePaymentMethods();
+  renderPaymentMethodsTable();
+  renderNotaPaymentBox();
+  if (state.activeNota && state.activeWaTemplate === "pelunasan") {
+    setActiveWaTemplate("pelunasan");
+  }
+};
+
+function resetPaymentMethodForm() {
+  $("formPaymentMethod").reset();
+  $("payEditId").value = "";
+  $("payAktif").value = "true";
+}
+
+function bindPaymentEvents() {
+  $("btnResetPaymentMethod").addEventListener("click", resetPaymentMethodForm);
+
+  $("formPaymentMethod").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const editId = $("payEditId").value.trim();
+    const item = {
+      id: editId || ("PAYM-" + Date.now().toString().slice(-5)),
+      kanal: $("payKanal").value.trim(),
+      nomor: $("payNomor").value.trim(),
+      atas_nama: $("payAtasNama").value.trim(),
+      aktif: $("payAktif").value === "true"
+    };
+
+    const idx = state.paymentMethods.findIndex((m) => m.id === item.id);
+    if (idx >= 0) state.paymentMethods.splice(idx, 1);
+    state.paymentMethods.unshift(item);
+
+    savePaymentMethods();
+    renderPaymentMethodsTable();
+    renderNotaPaymentBox();
+    resetPaymentMethodForm();
+
+    if (state.activeNota && state.activeWaTemplate === "pelunasan") {
+      setActiveWaTemplate("pelunasan");
     }
   });
+}
+
+function extractYmd(dtStr) {
+  const m = String(dtStr || "").match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : "";
+}
+
+function extractYm(dtStr) {
+  const m = String(dtStr || "").match(/^(\d{4}-\d{2})/);
+  return m ? m[1] : "";
+}
+
+function formatMonthLabel(ym) {
+  const m = String(ym || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym || "-";
+  const idx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+  return `${MONTH_NAMES[idx]} ${m[1]}`;
+}
+
+function resolveItemCategory(item) {
+  if (item && item.kategori) return formatCategoryLabel(item.kategori);
+  if (item && item.id_produk) {
+    const prod = state.katalog.find((k) => k.id_produk === item.id_produk);
+    if (prod && prod.kategori) return formatCategoryLabel(prod.kategori);
+  }
+  if (item && item.nama_item_snapshot) {
+    const prodByName = state.katalog.find(
+      (k) => normCat(k.nama_produk) === normCat(item.nama_item_snapshot)
+    );
+    if (prodByName && prodByName.kategori) return formatCategoryLabel(prodByName.kategori);
+  }
+  return "Lainnya";
+}
+
+function getFinancePeriodData() {
+  const selectedMonth = $("filterBulanKas").value || "";
+  const selectedDate = $("filterTanggalKas").value || "";
+
+  const matchesPeriod = (dtStr) => {
+    if (selectedDate) return extractYmd(dtStr) === selectedDate;
+    if (selectedMonth) return extractYm(dtStr) === selectedMonth;
+    return true;
+  };
+
+  const filteredOrders = state.orders.filter((o) => matchesPeriod(o.tanggal_order));
+  const filteredPayments = state.pembayaran.filter((p) => matchesPeriod(p.tanggal_bayar));
+  const totalOmzet = filteredOrders.reduce((acc, o) => acc + Number(o.grand_total || 0), 0);
+
+  let kasMasuk = 0;
+  const byMetode = { Tunai: 0, QRIS: 0, "Transfer Bank": 0 };
+  const addCash = (nom, met) => {
+    const val = Number(nom || 0);
+    kasMasuk += val;
+    const key = met || "Tunai";
+    if (byMetode[key] !== undefined) byMetode[key] += val;
+    else byMetode.Tunai += val;
+  };
+
+  if (filteredPayments.length > 0) {
+    filteredPayments.forEach((p) => addCash(p.nominal, p.metode));
+  } else if (!selectedDate && !selectedMonth && state.orders.length > 0) {
+    state.orders.forEach((o) => addCash(o.nominal_bayar, o.metode_bayar));
+  }
+
+  const piutangOrders = state.orders.filter((o) => Number(o.sisa_tagihan || 0) > 0);
+  const totalPiutang = filteredOrders.reduce((acc, o) => acc + Number(o.sisa_tagihan || 0), 0);
+  const rate = totalOmzet > 0 ? Math.min(100, Math.round((kasMasuk / totalOmzet) * 100)) : 0;
+
+  const monthlyMap = {};
+  const monthCategoryMap = {};
+
+  const ensureMonth = (ym) => {
+    if (!monthlyMap[ym]) {
+      monthlyMap[ym] = { ym, orderCount: 0, omzet: 0, kasMasuk: 0, piutang: 0 };
+    }
+    if (!monthCategoryMap[ym]) monthCategoryMap[ym] = {};
+  };
+
+  const addCatOmzet = (ym, catName, amount) => {
+    const val = Number(amount || 0);
+    if (val <= 0) return;
+    ensureMonth(ym);
+    const label = formatCategoryLabel(catName);
+    monthCategoryMap[ym][label] = (monthCategoryMap[ym][label] || 0) + val;
+  };
+
+  state.orders.forEach((o) => {
+    const ym = extractYm(o.tanggal_order) || "Tanpa Bulan";
+    if (selectedMonth && ym !== selectedMonth) return;
+    if (selectedDate && extractYmd(o.tanggal_order) !== selectedDate) return;
+    ensureMonth(ym);
+    monthlyMap[ym].orderCount += 1;
+    monthlyMap[ym].omzet += Number(o.grand_total || 0);
+    monthlyMap[ym].piutang += Number(o.sisa_tagihan || 0);
+
+    const orderItems = Array.isArray(o.items) && o.items.length > 0
+      ? o.items
+      : state.details.filter((d) => d.no_nota === o.no_nota);
+    const itemsSum = orderItems.reduce((acc, it) => acc + Number(it.total_harga_item || 0), 0);
+    orderItems.forEach((it) => addCatOmzet(ym, resolveItemCategory(it), it.total_harga_item));
+    const netAdj = Number(o.grand_total || 0) - itemsSum;
+    if (netAdj > 0) addCatOmzet(ym, "Lainnya", netAdj);
+  });
+
+  const cashSource = state.pembayaran.length > 0 ? state.pembayaran : state.orders;
+  cashSource.forEach((row) => {
+    const dt = row.tanggal_bayar || row.tanggal_order;
+    const ym = extractYm(dt) || "Tanpa Bulan";
+    if (selectedMonth && ym !== selectedMonth) return;
+    if (selectedDate && extractYmd(dt) !== selectedDate) return;
+    if (monthlyMap[ym]) {
+      monthlyMap[ym].kasMasuk += Number(row.nominal ?? row.nominal_bayar ?? 0);
+    }
+  });
+
+  const monthlyRows = Object.values(monthlyMap).sort((a, b) => b.ym.localeCompare(a.ym));
+  const categoryMonthlyRows = [];
+  monthlyRows.forEach((m) => {
+    const entries = Object.entries(monthCategoryMap[m.ym] || {}).sort((a, b) => b[1] - a[1]);
+    entries.forEach(([kategori, omzetKat]) => {
+      const sharePct = m.omzet > 0 ? Math.min(100, Math.round((omzetKat / m.omzet) * 100)) : 0;
+      categoryMonthlyRows.push({
+        ym: m.ym,
+        kategori,
+        omzet: omzetKat,
+        monthOmzet: m.omzet,
+        sharePct
+      });
+    });
+  });
+
+  return {
+    selectedMonth,
+    selectedDate,
+    filteredOrders,
+    filteredPayments,
+    totalOmzet,
+    kasMasuk,
+    byMetode,
+    piutangOrders,
+    totalPiutang,
+    rate,
+    monthlyRows,
+    categoryMonthlyRows
+  };
+}
+
+function renderFinanceTab() {
+  const data = getFinancePeriodData();
+  const suffix = data.selectedDate
+    ? ` — Tanggal ${data.selectedDate}`
+    : (data.selectedMonth ? ` — Bulan ${formatMonthLabel(data.selectedMonth)}` : " — Semua Periode");
+  $("financeReportTitle").textContent = `Rekap Keuangan & Kas Harian${suffix}`;
+
+  $("kpiOmzet").textContent = fmtRp(data.totalOmzet);
+  $("kpiOrderCount").textContent = `${data.filteredOrders.length} order tercatat`;
+  $("kpiKasMasuk").textContent = fmtRp(data.kasMasuk);
+  $("kpiMetodeBreakdown").textContent =
+    `Tunai: ${fmtRp(data.byMetode.Tunai)} • QRIS: ${fmtRp(data.byMetode.QRIS)}`
+    + ` • TF: ${fmtRp(data.byMetode["Transfer Bank"])}`;
+  $("kpiPiutang").textContent = fmtRp(data.totalPiutang);
+  $("kpiPiutangCount").textContent = `${data.piutangOrders.length} nota belum lunas`;
+  $("kpiCollectionRate").textContent = `${data.rate}%`;
+
+  $("monthlySummaryBody").innerHTML = data.monthlyRows.length === 0
+    ? '<tr><td colspan="5" class="empty-cell">Belum ada rekap bulanan tercatat</td></tr>'
+    : data.monthlyRows.map((m) => `
+      <tr>
+        <td>
+          <strong>${formatMonthLabel(m.ym)}</strong>
+          <span class="row-sub">(${m.ym})</span>
+        </td>
+        <td>${m.orderCount} order</td>
+        <td><strong>${fmtRp(m.omzet)}</strong></td>
+        <td class="kpi-success"><strong>${fmtRp(m.kasMasuk)}</strong></td>
+        <td class="kpi-warning">${fmtRp(m.piutang)}</td>
+      </tr>
+    `).join("");
+
+  $("categoryMonthlyBody").innerHTML = data.categoryMonthlyRows.length === 0
+    ? '<tr><td colspan="4" class="empty-cell">Belum ada rincian omzet per kategori pada periode ini</td></tr>'
+    : data.categoryMonthlyRows.map((row) => `
+      <tr>
+        <td>
+          <strong>${formatMonthLabel(row.ym)}</strong>
+          <span class="row-sub">(${row.ym})</span>
+        </td>
+        <td><span class="badge">${row.kategori}</span></td>
+        <td><strong>${fmtRp(row.omzet)}</strong></td>
+        <td>${row.sharePct}%</td>
+      </tr>
+    `).join("");
+
+  $("kasLogBody").innerHTML = data.filteredPayments.length === 0
+    ? '<tr><td colspan="4" class="empty-cell">Belum ada mutasi pembayaran tercatat</td></tr>'
+    : data.filteredPayments.map((p) => `
+      <tr>
+        <td>
+          <strong>${p.no_nota}</strong>
+          <div class="row-sub">${p.tanggal_bayar || "-"}</div>
+        </td>
+        <td><span class="badge">${p.jenis_bayar || "BAYAR"}</span></td>
+        <td>${p.metode || "Tunai"}</td>
+        <td><strong>${fmtRp(p.nominal)}</strong></td>
+      </tr>
+    `).join("");
+
+  $("piutangBody").innerHTML = data.piutangOrders.length === 0
+    ? '<tr><td colspan="3" class="empty-cell">Tidak ada sisa piutang</td></tr>'
+    : data.piutangOrders.map((o) => `
+      <tr>
+        <td>
+          <strong>${o.no_nota}</strong> • ${o.nama_pelanggan}
+          <div class="row-sub">
+            Total: ${fmtRp(o.grand_total)} • Bayar: ${fmtRp(o.nominal_bayar)}
+          </div>
+        </td>
+        <td><strong class="kpi-warning">${fmtRp(o.sisa_tagihan)}</strong></td>
+        <td>
+          <button type="button" class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">
+            Lunasi
+          </button>
+        </td>
+      </tr>
+    `).join("");
+
+  renderPaymentMethodsTable();
+}
+
+const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+function triggerFileDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportFinanceCsv() {
+  const data = getFinancePeriodData();
+  const lines = [];
+  const rowJoin = (arr) => arr.map(csvCell).join(";");
+
+  lines.push(rowJoin(["REKAP BULANAN", "JUMLAH ORDER", "OMZET", "KAS MASUK", "SISA PIUTANG"]));
+  data.monthlyRows.forEach((m) => {
+    lines.push(rowJoin([m.ym, m.orderCount, m.omzet, m.kasMasuk, m.piutang]));
+  });
+
+  lines.push("");
+  lines.push(rowJoin(["BULAN", "KATEGORI PRODUK", "OMZET KATEGORI", "PORSI BULAN (%)"]));
+  data.categoryMonthlyRows.forEach((r) => {
+    lines.push(rowJoin([r.ym, r.kategori, r.omzet, `${r.sharePct}%`]));
+  });
+
+  lines.push("");
+  lines.push(rowJoin([
+    "NO NOTA", "TANGGAL ORDER", "PELANGGAN", "METODE BAYAR",
+    "STATUS BAYAR", "STATUS PRODUKSI", "GRAND TOTAL", "DIBAYAR", "SISA TAGIHAN"
+  ]));
+  data.filteredOrders.forEach((o) => {
+    lines.push(rowJoin([
+      o.no_nota, o.tanggal_order, o.nama_pelanggan, o.metode_bayar || "Tunai",
+      o.status_bayar, o.status_produksi, o.grand_total || 0,
+      o.nominal_bayar || 0, o.sisa_tagihan || 0
+    ]));
+  });
+
+  const tag = sanitizeFilePart(data.selectedDate || data.selectedMonth || "semua", "semua");
+  triggerFileDownload(`rekap-bulanan-${tag}.csv`, "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8;");
+}
+
+function exportFinanceJson() {
+  const payload = {
+    exported_at: formatLocalDateTime(),
+    bizProfile: { ...state.bizProfile },
+    unitTypes: state.unitTypes,
+    katalog: state.katalog,
+    stok: state.stok,
+    partners: state.partners,
+    orders: state.orders,
+    details: state.details,
+    pembayaran: state.pembayaran,
+    paymentMethods: state.paymentMethods
+  };
+  const todayYmd = formatLocalDateTime().slice(0, 10);
+  triggerFileDownload(`data-pos-${todayYmd}.json`, JSON.stringify(payload, null, 2), "application/json;charset=utf-8;");
+}
+
+async function importFinanceJson(e) {
+  const inputEl = e.target;
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Format objek JSON tidak valid.");
+    }
+    const keys = ["katalog", "stok", "partners", "orders", "details", "pembayaran", "paymentMethods", "bizProfile"];
+    if (!keys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k))) {
+      throw new Error("File JSON tidak memuat struktur backup POS yang dikenali.");
+    }
+
+    const ok = confirm(
+      "Impor file JSON akan menimpa data aktif di aplikasi saat ini (katalog, stok, mitra, order, kas & pengaturan). Lanjutkan?"
+    );
+    if (!ok) return;
+
+    if (Array.isArray(parsed.unitTypes) && parsed.unitTypes.length > 0) {
+      localStorage.setItem(UNIT_TYPES_STORAGE_KEY, JSON.stringify(parsed.unitTypes));
+      state.unitTypes = loadUnitTypes();
+    }
+    if (Array.isArray(parsed.katalog)) {
+      state.katalog = parsed.katalog.map(normalizeClientKatalogItem);
+      ensureUnitTypesFromKatalog();
+      populateUnitTypeSelect($("katTipeHitung")?.value || "");
+      renderUnitTypeChips();
+    }
+    if (Array.isArray(parsed.stok)) state.stok = parsed.stok;
+    if (Array.isArray(parsed.partners)) {
+      state.partners = parsed.partners;
+      savePartners();
+    }
+    if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
+    if (Array.isArray(parsed.details)) state.details = parsed.details;
+    if (Array.isArray(parsed.pembayaran)) state.pembayaran = parsed.pembayaran;
+
+    if (Array.isArray(parsed.paymentMethods) && parsed.paymentMethods.length > 0) {
+      state.paymentMethods = parsed.paymentMethods;
+      savePaymentMethods();
+    }
+
+    if (parsed.bizProfile && typeof parsed.bizProfile === "object") {
+      const bp = parsed.bizProfile;
+      state.bizProfile = {
+        nama_usaha: String(bp.nama_usaha || state.bizProfile.nama_usaha).trim()
+          || DEFAULT_BIZ_PROFILE.nama_usaha,
+        alamat_usaha: String(bp.alamat_usaha || state.bizProfile.alamat_usaha).trim()
+          || DEFAULT_BIZ_PROFILE.alamat_usaha,
+        no_hp_usaha: String(bp.no_hp_usaha ?? state.bizProfile.no_hp_usaha ?? "").trim(),
+        logo_data_url: String(bp.logo_data_url ?? state.bizProfile.logo_data_url ?? "")
+      };
+      saveBizProfileToStorage();
+      applyBizProfileUI();
+      setupPWA();
+    }
+
+    state.katalogPage = 1;
+    populatePartnerSelect($("katMitraId")?.value || "");
+    populateProdukSelect();
+    renderOrdersTable();
+    renderInventoryTab();
+    renderFinanceTab();
+    renderPartnersTable();
+    renderNotaPaymentBox();
+    alert("Backup JSON berhasil dipulihkan ke aplikasi.");
+  } catch (err) {
+    alert("Gagal mengimpor file JSON: " + err.message);
+  } finally {
+    inputEl.value = "";
+  }
+}
+
+function bindFinanceEvents() {
+  $("filterBulanKas").addEventListener("change", () => {
+    if ($("filterBulanKas").value) $("filterTanggalKas").value = "";
+    renderFinanceTab();
+  });
+  $("filterTanggalKas").addEventListener("change", () => {
+    if ($("filterTanggalKas").value) $("filterBulanKas").value = "";
+    renderFinanceTab();
+  });
+  $("btnResetTanggalKas").addEventListener("click", () => {
+    const now = new Date();
+    $("filterTanggalKas").value = formatDateInput(now);
+    $("filterBulanKas").value = formatMonthInput(now);
+    renderFinanceTab();
+  });
+  $("btnExportCsv").addEventListener("click", exportFinanceCsv);
+  $("btnExportJson").addEventListener("click", exportFinanceJson);
+  $("importJsonFile").addEventListener("change", importFinanceJson);
+}
+
+function buildDefaultIconSvg() {
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">',
+    "<defs>",
+    '<linearGradient id="kasirGrad" x1="0%" y1="0%" x2="100%" y2="100%">',
+    '<stop offset="0%" stop-color="#1d4ed8"/>',
+    '<stop offset="100%" stop-color="#2563eb"/>',
+    "</linearGradient>",
+    "</defs>",
+    '<rect width="512" height="512" rx="112" fill="url(#kasirGrad)"/>',
+    '<rect x="28" y="28" width="456" height="456" rx="92" fill="none"',
+    ' stroke="#dbeafe" stroke-opacity="0.35" stroke-width="6"/>',
+    '<path d="M176 92 h116 v64 h-116 z" fill="#ffffff"/>',
+    '<rect x="196" y="112" width="76" height="8" rx="4" fill="#2563eb"/>',
+    '<rect x="196" y="130" width="52" height="8" rx="4" fill="#93c5fd"/>',
+    '<rect x="308" y="116" width="64" height="40" rx="8" fill="#ffffff"/>',
+    '<rect x="318" y="128" width="44" height="16" rx="4" fill="#0f172a"/>',
+    '<path d="M124 176 h264 l24 148 H100 Z" fill="#eff6ff"/>',
+    '<rect x="148" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="200" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="252" y="200" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="148" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="200" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="252" y="236" width="38" height="24" rx="6" fill="#2563eb"/>',
+    '<rect x="310" y="200" width="54" height="60" rx="8" fill="#15803d"/>',
+    '<rect x="100" y="336" width="312" height="68" rx="14" fill="#ffffff"/>',
+    '<rect x="224" y="362" width="64" height="16" rx="8" fill="#1d4ed8"/>',
+    "</svg>"
+  ].join("");
+}
+
+function renderIconToPngDataUrl(sourceUrl, size = 512) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(sourceUrl);
+    img.src = sourceUrl;
+  });
+}
+
+let deferredInstallPrompt = null;
+let pwaPromptBound = false;
+
+function bindInstallPromptOnce() {
+  if (pwaPromptBound) return;
+  pwaPromptBound = true;
+  const btnInstall = $("btnInstallApp");
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    btnInstall.classList.remove("hidden");
+  });
+
+  btnInstall.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    btnInstall.classList.add("hidden");
+  });
+}
+
+async function setupPWA() {
+  bindInstallPromptOnce();
+
+  const defaultSvgUrl =
+    "data:image/svg+xml;charset=utf-8,"
+    + encodeURIComponent(buildDefaultIconSvg());
+  const rawSource = state.bizProfile.logo_data_url || defaultSvgUrl;
+
+  if ($("faviconSvgLink")) {
+    $("faviconSvgLink").href = rawSource;
+  }
+
+  const icon192 = await renderIconToPngDataUrl(rawSource, 192);
+  const icon512 = await renderIconToPngDataUrl(rawSource, 512);
+
+  if ($("appleIconLink")) {
+    $("appleIconLink").href = icon192;
+  }
+
+  const manifestObj = {
+    name: `${state.bizProfile.nama_usaha} — POS`,
+    short_name: state.bizProfile.nama_usaha.slice(0, 15) || "POS Usaha",
+    start_url: "./",
+    display: "standalone",
+    background_color: "#f1f5f9",
+    theme_color: "#1d4ed8",
+    icons: [
+      { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+    ]
+  };
+
+  $("pwaManifestLink").href =
+    "data:application/manifest+json;charset=utf-8,"
+    + encodeURIComponent(JSON.stringify(manifestObj));
+}
+
+async function syncFromSheets() {
+  const banner = $("connectionBanner");
+  if (!API_URL) {
+    banner.textContent = "Mode Lokal aktif: isi variabel API_URL di kode untuk menghubungkan ke Google Sheets.";
+    return;
+  }
+  banner.textContent = "Menghubungkan ke Google Sheets...";
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(`${API_URL}?action=getDashboardData`, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    if (Array.isArray(json.data.katalog) && json.data.katalog.length > 0) {
+      state.katalog = json.data.katalog
+        .map(normalizeClientKatalogItem)
+        .filter((item) => item.aktif !== false)
+        .reverse();
+      ensureUnitTypesFromKatalog();
+      populateUnitTypeSelect($("katTipeHitung")?.value || "");
+      renderUnitTypeChips();
+    }
+    if (Array.isArray(json.data.stok) && json.data.stok.length > 0) {
+      state.stok = [...json.data.stok].reverse();
+    }
+    if (Array.isArray(json.data.mitra)) {
+      if (json.data.mitra.length > 0) {
+        state.partners = [...json.data.mitra].reverse();
+        savePartners();
+      } else if (state.partners.length > 0) {
+        for (const m of state.partners) {
+          await postApi({ action: "upsertPartner", ...m });
+        }
+      }
+    }
+    state.orders = (json.data.orders || []).slice().reverse();
+    state.details = json.data.details || [];
+    state.pembayaran = (json.data.pembayaran || []).slice().reverse();
+    state.katalogPage = 1;
+    populatePartnerSelect($("katMitraId")?.value || "");
+    populateProdukSelect();
+    renderOrdersTable();
+    renderInventoryTab();
+    renderFinanceTab();
+    renderPartnersTable();
+    banner.textContent = "Terhubung ke Google Sheets — data katalog, stok, mitra, order & kas tersinkronisasi.";
+  } catch (err) {
+    banner.textContent = "Gagal sinkronisasi Google Sheets: " + err.message;
+  }
 }
 
 function initApp() {
@@ -1762,7 +2586,6 @@ function initApp() {
   bindBizProfileEvents();
   bindFinanceEvents();
   bindMitraEvents();
-  bindPricelistEvents();
   bindOrderEditEvents();
   $("btnSync").addEventListener("click", syncFromSheets);
 
@@ -1781,7 +2604,6 @@ function initApp() {
   renderInventoryTab();
   renderFinanceTab();
   renderPartnersTable();
-  populatePlMitraSelect();
   syncFromSheets();
 }
 
