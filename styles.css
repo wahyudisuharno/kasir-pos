@@ -1145,6 +1145,80 @@ section,
   }
 }
 
+
+
+/* ==========================================================================
+   Tab 6: Import & Analisis Daftar Harga Mitra
+   ========================================================================== */
+
+.pl-image-preview-wrap {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.pl-image-preview-wrap img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: #0f172a;
+}
+
+.pl-image-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-soft);
+}
+
+.pl-status-box {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  border: 1px solid var(--border);
+}
+
+.pl-status-box.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.pl-status-box.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.pl-cell-input {
+  width: 100%;
+  min-width: 130px;
+  padding: 5px 7px;
+  font-size: 12.5px;
+}
+
+.pl-cell-num {
+  width: 96px;
+  padding: 5px 7px;
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.pl-cell-select {
+  width: auto;
+  min-width: 110px;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+
 /* ==========================================================================
    Print / Save as PDF Rules (A4 Landscape / Clean Invoice Output)
    ========================================================================== */

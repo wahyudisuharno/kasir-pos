@@ -8,7 +8,7 @@
   <link id="faviconSvgLink" rel="icon" type="image/svg+xml" href="" />
   <link id="appleIconLink" rel="apple-touch-icon" href="" />
   <link id="pwaManifestLink" rel="manifest" href="" />
-  <link rel="stylesheet" href="styles.css?v=20261217" />
+  <link rel="stylesheet" href="styles.css?v=20261218" />
 </head>
 <body>
   <header class="app-header no-print">
@@ -40,6 +40,7 @@
       <button type="button" class="tab-btn" data-tab="inventory">Katalog &amp; Stok</button>
       <button type="button" class="tab-btn" data-tab="finance">Keuangan &amp; Kas</button>
       <button type="button" class="tab-btn" data-tab="partners">Mitra Produksi</button>
+      <button type="button" class="tab-btn" data-tab="pricelist-ai">Import Harga Mitra</button>
     </div>
   </nav>
 
@@ -700,6 +701,186 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 6: IMPORT & ANALISIS DAFTAR HARGA MITRA -->
+    <section id="tab-pricelist-ai" class="hidden">
+      <div class="grid-2-equal">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Upload &amp; Analisis Daftar Harga Mitra</h2>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="plMitraSelect">Pilih Mitra Produksi *</label>
+              <select id="plMitraSelect">
+                <option value="">-- Pilih Mitra --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="plDefaultKategori">Kategori Default Hasil</label>
+              <select id="plDefaultKategori">
+                <option value="Cetak A3">Cetak A3</option>
+                <option value="Banner">Banner</option>
+                <option value="Merchandise">Merchandise</option>
+                <option value="Kalender">Kalender</option>
+                <option value="Stationery">Stationery</option>
+                <option value="Jasa">Jasa</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="plNewMitraBox" class="hidden" style="margin-bottom: 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 8px; background: var(--surface-alt);">
+            <div style="font-size: 12.5px; font-weight: 600; margin-bottom: 6px;">Tambah Mitra Baru Langsung</div>
+            <div class="form-grid">
+              <div class="form-group" style="margin-bottom: 6px;">
+                <label for="plNewMitraNama">Nama Mitra *</label>
+                <input type="text" id="plNewMitraNama" placeholder="Contoh: RDN Creative" />
+              </div>
+              <div class="form-group" style="margin-bottom: 6px;">
+                <label for="plNewMitraWa">No. WhatsApp Mitra</label>
+                <input type="tel" id="plNewMitraWa" placeholder="08882806185" />
+              </div>
+              <div class="form-group span-2" style="margin-bottom: 0;">
+                <label for="plNewMitraLayanan">Layanan</label>
+                <input type="text" id="plNewMitraLayanan" placeholder="Print A3+ Laser, Cutting, Laminasi, Brosur" />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="plImageInput">Upload Foto / Brosur Daftar Harga Mitra (JPG/PNG/WebP)</label>
+            <input type="file" id="plImageInput" accept="image/*" />
+          </div>
+
+          <div id="plImagePreviewWrap" class="pl-image-preview-wrap hidden">
+            <img id="plImagePreview" alt="Preview Daftar Harga Mitra" />
+            <div class="pl-image-meta">
+              <span id="plImageName">-</span>
+              <button type="button" id="btnPlClearImage" class="btn btn-sm">Hapus Gambar</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label for="plGeminiApiKey">Gemini API Key (Opsional — untuk Analisis Gambar Otomatis Akurat)</label>
+            <div class="btn-row">
+              <input type="password" id="plGeminiApiKey" style="flex: 1; min-width: 180px;" placeholder="AIzaSy... (disimpan aman di browser lokal)" />
+              <button type="button" id="btnSaveGeminiKey" class="btn btn-sm">Simpan Key</button>
+            </div>
+            <div class="row-sub" style="margin-top: 4px;">
+              Jika API Key diisi, gambar brosur akan dibaca otomatis oleh Gemini Vision. Tanpa API Key, sistem memakai OCR browser atau tempel teks daftar harga di bawah.
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 10px;">
+            <button type="button" id="btnAnalyzePriceImage" class="btn btn-primary">Analisis Gambar Daftar Harga</button>
+            <button type="button" id="btnToggleRawTextBox" class="btn btn-sm">Tempel Teks Manual</button>
+          </div>
+
+          <div id="plAnalyzeStatus" class="pl-status-box hidden"></div>
+
+          <div id="plRawTextWrap" class="form-group hidden" style="margin-top: 10px;">
+            <label for="plRawTextInput">Teks Daftar Harga (Bisa edit hasil OCR atau tempel teks manual)</label>
+            <textarea id="plRawTextInput" rows="5" placeholder="Contoh:&#10;HVS 80 GR 1 Sisi | 4000 | 2500&#10;AP 150 GR 1 Sisi | 4000 | 3000&#10;Stiker Cromo 1 Sisi | 5500 | 4000"></textarea>
+            <div class="btn-row" style="margin-top: 6px;">
+              <button type="button" id="btnParseRawText" class="btn btn-sm btn-primary">Proses Teks ke Tabel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Pengaturan Margin Keuntungan &amp; Harga Jual</h2>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="plMarginMode">Jenis Margin</label>
+              <select id="plMarginMode">
+                <option value="PERCENT">Persentase (%)</option>
+                <option value="FIXED">Nominal Tetap (Rp)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="plMarginValue">Nilai Margin (<span id="plMarginUnit">%</span>)</label>
+              <input type="text" id="plMarginValue" inputmode="numeric" value="30" />
+            </div>
+            <div class="form-group">
+              <label for="plRoundingStep">Pembulatan Harga Jual</label>
+              <select id="plRoundingStep">
+                <option value="1">Tanpa Pembulatan</option>
+                <option value="100">Ke atas kelipatan Rp 100</option>
+                <option value="500" selected>Ke atas kelipatan Rp 500</option>
+                <option value="1000">Ke atas kelipatan Rp 1.000</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="plGrosirPolicy">Harga Grosir Min. 10</label>
+              <select id="plGrosirPolicy">
+                <option value="FROM_TIER">Dari kolom grosir/tier mitra + margin</option>
+                <option value="DISCOUNT_10">Diskon 10% dari harga jual dasar</option>
+                <option value="ZERO">Kosongkan (0)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 12px;">
+            <button type="button" id="btnRecalcMargin" class="btn btn-primary">Terapkan Margin ke Semua Baris</button>
+            <button type="button" id="btnAddBlankPriceRow" class="btn btn-sm">+ Tambah Baris Manual</button>
+          </div>
+
+          <div class="summary-box">
+            <div class="sum-row"><span>Mitra Terpilih</span><strong id="plSummaryMitra">-</strong></div>
+            <div class="sum-row"><span>Item Dipilih untuk Simpan</span><strong id="plSummarySelected">0 item</strong></div>
+            <div class="sum-row"><span>Update Katalog Lama vs Baru</span><span id="plSummaryMatch">0 update • 0 baru</span></div>
+            <div class="sum-row grand"><span>Rata-rata Estimasi Laba</span><span id="plSummaryAvgProfit">Rp 0 / item</span></div>
+          </div>
+
+          <div style="margin-top: 12px; font-size: 12.5px; color: var(--text-muted);">
+            <strong>Catatan Alur:</strong> Jika nama produk cocok dengan produk yang sudah ada di <em>Katalog_Produk</em> (atau dipilih pada kolom Aksi Katalog), harga dasar &amp; grosir produk tersebut akan <strong>diperbarui (revisi)</strong> beserta relasi <code>id_mitra</code>-nya di Google Sheets.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>3. Pratinjau &amp; Edit Daftar Harga Sebelum Simpan ke Katalog</h2>
+          <div class="btn-row">
+            <button type="button" id="btnPlSelectAll" class="btn btn-sm">Pilih Semua</button>
+            <button type="button" id="btnPlUnselectAll" class="btn btn-sm">Batal Pilih</button>
+            <button type="button" id="btnSaveAnalyzedCatalog" class="btn btn-primary">Simpan Terpilih ke Katalog &amp; Google Sheets</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 36px;"><input type="checkbox" id="plCheckAllHeader" checked /></th>
+                <th>Kategori</th>
+                <th>Nama Produk / Layanan</th>
+                <th>Satuan</th>
+                <th>Modal Mitra (Dasar)</th>
+                <th>Modal Grosir</th>
+                <th>Harga Jual Dasar</th>
+                <th>Harga Jual Grosir</th>
+                <th>Laba Dasar</th>
+                <th>Target Katalog</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="plPreviewBody">
+              <tr>
+                <td colspan="11" class="empty-cell">
+                  Upload gambar daftar harga mitra (misalnya brosur RDN Creative) lalu klik <strong>Analisis Gambar Daftar Harga</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- MODAL NOTA & KIRIM WHATSAPP -->
@@ -781,6 +962,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261217"></script>
+  <script src="app.js?v=20261218"></script>
 </body>
 </html>
