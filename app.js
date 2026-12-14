@@ -1352,11 +1352,18 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
     const unitPrice = Number(it.harga_satuan) > 0
       ? Number(it.harga_satuan)
       : (qtyNum > 0 ? Math.round(totalNum / qtyNum) : totalNum);
+    const unitLabel = getUnitLabel(it.tipe_hitung);
+    const pCm = Number(it.panjang_cm || 0);
+    const lCm = Number(it.lebar_cm || 0);
+    const qtyText = (String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2" && pCm > 0 && lCm > 0)
+      ? `${it.qty} ${unitLabel} (${pCm}x${lCm} cm)`
+      : `${it.qty} ${unitLabel}`;
+
     return `
     <tr>
       <td>${it.nama_item_snapshot}</td>
       <td>${it.spesifikasi_catatan || "-"}</td>
-      <td>${it.qty} ${getUnitLabel(it.tipe_hitung)}</td>
+      <td>${qtyText}</td>
       <td>${fmtRp(unitPrice)}</td>
       <td>${fmtRp(totalNum)}</td>
     </tr>
