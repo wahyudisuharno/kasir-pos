@@ -1479,7 +1479,7 @@ function renderOrdersTable() {
       `<option value="${st}" ${o.status_produksi === st ? "selected" : ""}>${st}</option>`
     ).join("");
     const lunasiBtn = Number(o.sisa_tagihan) > 0
-      ? `<button type="button" class="btn btn-primary btn-sm" onclick="payRemaining('${o.no_nota}', ${o.sisa_tagihan})">Lunasi</button>`
+      ? `<button type="button" class="btn btn-primary btn-sm" onclick="openBillingWaPreview('${o.no_nota}')">Lunasi</button>`
       : "";
     const tglTampil = String(o.tanggal_order || "-").slice(0, 16);
 
@@ -1679,6 +1679,19 @@ window.changeOrderStatus = async function (noNota, statusBaru) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (ord) ord.status_produksi = statusBaru;
   await postApi({ action: "updateStatus", no_nota: noNota, status_produksi: statusBaru });
+};
+
+window.openBillingWaPreview = function (noNota) {
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  if (!ord) return;
+  openNotaModal(ord, "pelunasan");
+  setTimeout(() => {
+    const waBox = $("waPreviewText");
+    if (waBox) {
+      waBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      waBox.focus();
+    }
+  }, 50);
 };
 
 window.payRemaining = async function (noNota, sisa) {
