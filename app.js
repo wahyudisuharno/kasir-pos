@@ -1308,6 +1308,63 @@ function buildWaMessage(ord, templateKey = "konfirmasi") {
     `Sisa: *${fmtRp(ord.sisa_tagihan)}*`
   ].join("\n");
 
+  if (templateKey === "preview") {
+    return [
+      `Halo Kak ${ord.nama_pelanggan}, preview desain *${ord.no_nota}* (${rincian}) sudah siap dicek.`,
+      'Mohon cek teks, ukuran & finishing. Balas "ACC CETAK" jika sesuai atau tulis revisinya.',
+      footer
+    ].join("\n");
+  }
+  if (templateKey === "pelunasan") {
+    return [
+      `Halo Kak ${ord.nama_pelanggan}, pengingat pelunasan:`,
+      ringkasan,
+      "",
+      "Rekening / Pembayaran:",
+      formatPaymentChannelsText(),
+      "Mohon kirim bukti transfer setelah bayar ya Kak.",
+      footer
+    ].join("\n");
+  }
+  if (templateKey === "siap_ambil") {
+    return [
+      `Halo Kak ${ord.nama_pelanggan}, pesanan *${ord.no_nota}* (${rincian}) sudah *SIAP DIAMBIL*.`,
+      `Sisa Tagihan: *${fmtRp(ord.sisa_tagihan)}*`,
+      footer
+    ].join("\n");
+  }
+  return [
+    `Halo Kak ${ord.nama_pelanggan}, order Anda sudah kami terima:`,
+    ringkasan,
+    `Status: *${ord.status_produksi}*`,
+    footer
+  ].join("\n");
+}
+
+function setActiveWaTemplate(tplKey) {
+  state.activeWaTemplate = tplKey;
+  document.querySelectorAll(".wa-pill").forEach((pill) => {
+    pill.classList.toggle("active", pill.getAttribute("data-tpl") === tplKey);
+  });
+  if (state.activeNota) {
+    $("waPreviewText").value = buildWaMessage(state.activeNota, tplKey);
+  }
+}
+
+async function analyzeWithGeminiVision(base64Data, mimeType, apiKey) {
+  const promptText = [
+    "Ekstrak seluruh daftar harga cetak/jasa dari gambar brosur/pricelist percetakan ini menjadi JSON array.",
+    "Aturan ekstraksi:",
+    "1. Jika satu jenis bahan memiliki varian sisi (misal '1 SISI' dan '2 SISI') atau varian jenis stiker (misal 'S. CHROMO' dan 'S. VINYL / TRANS'), pisahkan menjadi item produk tersendiri dengan nama jelas, contoh: 'Print A3+ HVS 80gr (1 Sisi)', 'Print A3+ HVS 80gr (2 Sisi)', 'Cutting A3+ Stiker Chromo', 'Cutting A3+ Stiker Vinyl / Transparan'.",
+    "2. Ambil harga tier tertinggi/eceran (misal QTY 1-10) sebagai 'modal_dasar' (angka bulat tanpa titik/Rp).",
+    "3. Ambil harga tier grosir (misal QTY 11-25 atau >50 jika ada) sebagai 'modal_grosir' (angka bulat tanpa titik/Rp, atau 0 jika tidak ada tier).",
+    "4. Tentukan 'tipe_hitung' dari pilihan: 'LEMBAR', 'QTY_SATUAN', 'LUAS_M2', 'PACK', 'BOX', 'PAKET'. (Untuk paket 1 rim isi 500 lembar, gunakan 'PACK' atau 'PAKET' dan tulis '1 Rim / 500 Lembar' di nama_produk).",
+    "5. Tentukan 'kategori' dari pilihan: 'Cetak A3', 'Banner', 'Merchandise', 'Kalender', 'Stationery', 'Jasa'.",
+    "6. Jika di brosur tercantum nama vendor/percetakan (misal di header) dan nomor WA, sertakan juga di objek utama.",
+    "Kembalikan HANYA JSON valid dengan format:",
+    '{"nama_mitra_terdeteksi": "", "no_wa_mitra": "", "items": [{"kategori": "Cetak A3", "nama_produk": "...", "tipe_hitung": "LEMBAR", "modal_dasar": 4000, "modal_grosir": 3500}]}'
+  ].join("\n");
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
   const resp = await fetch(url, {
     method: "POST",
