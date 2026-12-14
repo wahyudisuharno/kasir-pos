@@ -1267,14 +1267,29 @@ function renderNotaPaymentBox() {
   }).join("\n");
 }
 
+function formatItemWaDetail(it) {
+  const unitLabel = getUnitLabel(it.tipe_hitung);
+  const pCm = Number(it.panjang_cm || 0);
+  const lCm = Number(it.lebar_cm || 0);
+  const isArea = String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2";
+  const qtyText = (isArea && pCm > 0 && lCm > 0)
+    ? `${it.qty} ${unitLabel} (${pCm}x${lCm} cm)`
+    : `${it.qty} ${unitLabel}`;
+
+  const rawSpec = String(it.spesifikasi_catatan || "").trim();
+  const autoDimSpec = (isArea && pCm > 0 && lCm > 0) ? `${pCm}x${lCm} cm` : "";
+  const hasSpec = rawSpec && rawSpec !== "-" && rawSpec.toLowerCase() !== autoDimSpec.toLowerCase();
+  const specText = hasSpec ? ` — Spek: ${rawSpec}` : "";
+
+  return `${it.nama_item_snapshot} (${qtyText})${specText}`;
+}
+
 function buildWaMessage(ord, templateKey = "konfirmasi") {
   const bizName = state.bizProfile.nama_usaha || DEFAULT_BIZ_PROFILE.nama_usaha;
   const bizPhone = (state.bizProfile.no_hp_usaha || "").trim();
   const footer = bizPhone ? `— ${bizName} (${bizPhone})` : `— ${bizName}`;
   const items = ord.items || state.details.filter((d) => d.no_nota === ord.no_nota);
-  const rincian = items
-    .map((it) => `${it.nama_item_snapshot} (${it.qty} ${getUnitLabel(it.tipe_hitung)})`)
-    .join(", ") || "-";
+  const rincian = items.map(formatItemWaDetail).join("; ") || "-";
 
   const ringkasan = [
     `Nota: *${ord.no_nota}*`,
@@ -1352,18 +1367,11 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
     const unitPrice = Number(it.harga_satuan) > 0
       ? Number(it.harga_satuan)
       : (qtyNum > 0 ? Math.round(totalNum / qtyNum) : totalNum);
-    const unitLabel = getUnitLabel(it.tipe_hitung);
-    const pCm = Number(it.panjang_cm || 0);
-    const lCm = Number(it.lebar_cm || 0);
-    const qtyText = (String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2" && pCm > 0 && lCm > 0)
-      ? `${it.qty} ${unitLabel} (${pCm}x${lCm} cm)`
-      : `${it.qty} ${unitLabel}`;
-
     return `
     <tr>
       <td>${it.nama_item_snapshot}</td>
       <td>${it.spesifikasi_catatan || "-"}</td>
-      <td>${qtyText}</td>
+      <td>${it.qty} ${getUnitLabel(it.tipe_hitung)}</td>
       <td>${fmtRp(unitPrice)}</td>
       <td>${fmtRp(totalNum)}</td>
     </tr>
