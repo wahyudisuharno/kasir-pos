@@ -40,6 +40,7 @@
       <button type="button" class="tab-btn" data-tab="inventory">Katalog &amp; Stok</button>
       <button type="button" class="tab-btn" data-tab="finance">Keuangan &amp; Kas</button>
       <button type="button" class="tab-btn" data-tab="partners">Mitra Produksi</button>
+	  <button type="button" class="tab-btn" data-tab="customers">Pelanggan</button>
     </div>
   </nav>
 
@@ -140,6 +141,12 @@
 
         <div class="form-grid" style="margin-top: 14px;">
           <div class="form-group">
+			  <label for="orderCustomerSelect">Pilih dari Daftar Pelanggan</label>
+			  <select id="orderCustomerSelect">
+				<option value="">-- Pelanggan Umum / Input Manual --</option>
+			  </select>
+			</div>			
+		  <div class="form-group">
             <label for="namaPelanggan">Nama Pelanggan *</label>
             <input type="text" id="namaPelanggan" placeholder="Nama pemesan / instansi" />
           </div>
@@ -733,6 +740,68 @@
         </div>
       </div>
     </section>
+	
+	<!-- TAB 6: CUSTOMERS -->
+	<section id="tab-customers" class="tab-panel hidden">
+	  <div class="grid-2">
+		<div class="card">
+		  <h2>Form Data Pelanggan</h2>
+		  <form id="formCustomer">
+			<input type="hidden" id="custEditId" />
+
+			<div class="form-group">
+			  <label for="custNama">Nama Pelanggan *</label>
+			  <input type="text" id="custNama" placeholder="Contoh: Bu Sari / Toko Berkah" required />
+			</div>
+
+			<div class="form-group">
+			  <label for="custWa">No. WhatsApp</label>
+			  <input type="text" id="custWa" placeholder="Contoh: 081234567890" />
+			</div>
+
+			<div class="form-group">
+			  <label for="custAlamat">Alamat</label>
+			  <input type="text" id="custAlamat" placeholder="Contoh: Kotagede, Yogyakarta" />
+			</div>
+
+			<div class="form-group">
+			  <label for="custCatatan">Catatan Pelanggan</label>
+			  <input type="text" id="custCatatan" placeholder="Contoh: Langganan banner & mug, sering ambil sore" />
+			</div>
+
+			<div class="form-actions">
+			  <button type="submit" class="btn btn-primary">Simpan Pelanggan</button>
+			  <button type="button" id="btnResetCustomer" class="btn">Reset Form</button>
+			</div>
+		  </form>
+		</div>
+
+		<div class="card">
+		  <div class="card-header-flex">
+			<h2>Daftar Pelanggan</h2>
+			<input type="search" id="searchCustomer" placeholder="Cari nama, WA, alamat..." />
+		  </div>
+
+		  <div class="table-wrap">
+			<table>
+			  <thead>
+				<tr>
+				  <th>Pelanggan</th>
+				  <th>Alamat</th>
+				  <th>No. WA</th>
+				  <th>Aksi</th>
+				</tr>
+			  </thead>
+			  <tbody id="customerTableBody">
+				<tr>
+				  <td colspan="4" class="empty-cell">Belum ada data pelanggan</td>
+				</tr>
+			  </tbody>
+			</table>
+		  </div>
+		</div>
+	  </div>
+	</section>
   </main>
 
   <!-- MODAL NOTA & KIRIM WHATSAPP -->
