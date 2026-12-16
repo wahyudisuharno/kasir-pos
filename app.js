@@ -13,7 +13,7 @@ const CONFIG = {
   APP_NAME: "Omah Oelin Digital Printing",
   ADDRESS: "Kitren, RT.23/RW.05, 593, Prenggan, Kec. Kotagede, Kota Yogyakarta, DIY 55172",
   DEFAULT_WA: "6287738215552",
-  GAS_WEB_APP_URL: "", // Tempelkan URL Web App Google Apps Script Anda di sini
+  GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbx6fnbbrFEbkxsqLElTrbOi6ujwbsPfLvgE9bTRDTzEHBajr-yVHSwPO6kPp-QAnvO_/exec", // Tempelkan URL Web App Google Apps Script Anda di sini
   STORAGE_KEY: "omah_oelin_app_state_v2",
   ALLOCATION: { needs: 0.5, wants: 0.3, savings: 0.2 }
 };
