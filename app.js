@@ -462,17 +462,24 @@ function calcProductMargin(costPrice, sellPrice) {
 function updateKatalogMarginPreview() {
   const previewEl = $("katMarginPreview");
   if (!previewEl) return;
+
   const modal = getMoneyInput("katHargaModal");
   const jual = getMoneyInput("katHargaDasar");
-  const { profit, marginPct } = calcProductMargin(modal, jual);
+  const profit = jual - modal;
+  const marginPct = jual > 0 ? ((profit / jual) * 100).toFixed(1) : "0.0";
   const sign = profit < 0 ? "-" : "";
+
   previewEl.textContent = `Estimasi Laba: ${sign}${fmtRp(Math.abs(profit))} (${marginPct}%)`;
 }
 
 function bindKatalogMarginPreview() {
   ["katHargaModal", "katHargaDasar"].forEach((id) => {
-    $(id)?.addEventListener("input", updateKatalogMarginPreview);
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", updateKatalogMarginPreview);
+    el.addEventListener("change", updateKatalogMarginPreview);
   });
+  updateKatalogMarginPreview();
 }
 
 // ==========================================
