@@ -237,6 +237,29 @@
               <label for="editOrderDiskon">Diskon (Rp)</label>
               <input type="text" id="editOrderDiskon" class="money-input" inputmode="numeric" value="0" />
             </div>
+			
+			<div class="form-group" style="margin-top: 12px;">
+				<label>Item Order & QTY</label>
+					<div id="editOrderItemsContainer" class="table-wrap">
+					  <table>
+						<thead>
+						  <tr>
+							<th>Produk / Layanan</th>
+							<th>Spesifikasi</th>
+							<th style="width: 110px;">QTY</th>
+							<th>Harga Satuan</th>
+							<th>Subtotal Item</th>
+						  </tr>
+						</thead>
+						<tbody id="editOrderItemsBody">
+						  <tr>
+							<td colspan="5" class="empty-cell">Tidak ada item order</td>
+						  </tr>
+						</tbody>
+					  </table>
+					</div>
+			  </div>
+			  
             <div class="form-group">
               <label for="editOrderBayar">Nominal Dibayar / DP (Rp)</label>
               <input type="text" id="editOrderBayar" class="money-input" inputmode="numeric" value="0" />

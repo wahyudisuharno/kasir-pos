@@ -2016,7 +2016,29 @@ window.previewOrderNota = function (noNota) {
 
 window.reopenNota = window.previewOrderNota;
 
+let editingOrderItems = [];
+
+function recalcEditOrderItem(item) {
+  const qty = Math.max(0, Number(item.qty || 0));
+  const unitPrice = Number(item.harga_satuan || 0);
+  const unitModal = Number(item.harga_modal || 0);
+  const isArea = String(item.tipe_hitung || "").toUpperCase() === "LUAS_M2";
+  const m2 = isArea
+    ? Math.max(1, (Number(item.panjang_cm || 0) * Number(item.lebar_cm || 0)) / 10000)
+    : 1;
+  const multiplier = isArea ? m2 * qty : qty;
+
+  item.qty = qty;
+  item.total_harga_item = Math.round(multiplier * unitPrice);
+  item.total_modal_item = Math.round(multiplier * unitModal);
+}
+
 function getOrderSubtotal(noNota) {
+  const currentEditNota = $("editOrderNoNota") ? $("editOrderNoNota").value.trim() : "";
+  if (noNota && currentEditNota === noNota && Array.isArray(editingOrderItems) && editingOrderItems.length > 0) {
+    return editingOrderItems.reduce((acc, it) => acc + (Number(it.total_harga_item) || 0), 0);
+  }
+
   const ord = state.orders.find((o) => o.no_nota === noNota);
   const items = (ord && Array.isArray(ord.items) && ord.items.length > 0)
     ? ord.items
@@ -2032,30 +2054,136 @@ function getOrderSubtotal(noNota) {
   return 0;
 }
 
+function getEditOrderTotalModal(noNota) {
+  if (Array.isArray(editingOrderItems) && editingOrderItems.length > 0) {
+    return editingOrderItems.reduce((acc, it) => acc + (Number(it.total_modal_item) || 0), 0);
+  }
+  const ord = state.orders.find((o) => o.no_nota === noNota);
+  return Number((ord && ord.total_modal) || 0);
+}
+
+function renderEditOrderItems() {
+  const tbody = $("editOrderItemsBody");
+  if (!tbody) return;
+
+  if (!Array.isArray(editingOrderItems) || editingOrderItems.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Tidak ada item order</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = editingOrderItems
+    .map((item, idx) => {
+      recalcEditOrderItem(item);
+      const unitLabel = getUnitLabel(item.tipe_hitung);
+      const unitPrice = Number(item.harga_satuan || 0);
+      return `
+        <tr data-item-idx="${idx}">
+          <td>
+            <strong>${item.nama_item_snapshot || item.nama_produk || item.id_produk || "-"}</strong>
+            <div class="row-sub">Modal: ${fmtRp(item.total_modal_item || 0)}</div>
+          </td>
+          <td>${item.spesifikasi_catatan || item.spesifikasi || "-"}</td>
+          <td>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <input
+                type="number"
+                class="edit-item-qty"
+                data-idx="${idx}"
+                min="0"
+                step="any"
+                value="${item.qty}"
+                style="width:76px;"
+              />
+              <span class="row-sub">${unitLabel}</span>
+            </div>
+          </td>
+          <td>${fmtRp(unitPrice)}</td>
+          <td class="edit-item-subtotal"><strong>${fmtRp(item.total_harga_item)}</strong></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  tbody.querySelectorAll(".edit-item-qty").forEach((input) => {
+    input.addEventListener("input", () => {
+      const idx = Number(input.dataset.idx);
+      const target = editingOrderItems[idx];
+      if (!target) return;
+      target.qty = Math.max(0, Number(input.value || 0));
+      recalcEditOrderItem(target);
+
+      const row = tbody.querySelector(`tr[data-item-idx="${idx}"]`);
+      if (row) {
+        const subCell = row.querySelector(".edit-item-subtotal");
+        if (subCell) subCell.innerHTML = `<strong>${fmtRp(target.total_harga_item)}</strong>`;
+        const modalSub = row.querySelector(".row-sub");
+        if (modalSub) modalSub.textContent = `Modal: ${fmtRp(target.total_modal_item || 0)}`;
+      }
+      updateEditOrderPreview();
+    });
+  });
+}
+
 function updateEditOrderPreview() {
   const noNota = $("editOrderNoNota") ? $("editOrderNoNota").value.trim() : "";
   if (!noNota) return;
   const subtotal = getOrderSubtotal(noNota);
+  const totalModal = getEditOrderTotalModal(noNota);
   const desain = getMoneyInput("editOrderDesain");
   const diskon = getMoneyInput("editOrderDiskon");
   const grandTotal = Math.max(0, subtotal + desain - diskon);
   const bayar = Math.min(grandTotal, getMoneyInput("editOrderBayar"));
   const sisa = Math.max(0, grandTotal - bayar);
 
-  if ($("editOrderCalcDesc")) $("editOrderCalcDesc").textContent = `Subtotal: ${fmtRp(subtotal)}`;
-  if ($("editOrderCalcTotal")) $("editOrderCalcTotal").textContent = `Total: ${fmtRp(grandTotal)} | Sisa: ${fmtRp(sisa)}`;
+  if ($("editOrderCalcDesc")) {
+    $("editOrderCalcDesc").textContent = `Subtotal: ${fmtRp(subtotal)} • Modal: ${fmtRp(totalModal)}`;
+  }
+  if ($("editOrderCalcTotal")) {
+    $("editOrderCalcTotal").textContent = `Total: ${fmtRp(grandTotal)} | Sisa: ${fmtRp(sisa)}`;
+  }
 }
 
 function resetEditOrderForm() {
+  editingOrderItems = [];
   $("formEditOrder")?.reset();
   if ($("editOrderNoNota")) $("editOrderNoNota").value = "";
   if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = "-";
+  if ($("editOrderItemsBody")) {
+    $("editOrderItemsBody").innerHTML = '<tr><td colspan="5" class="empty-cell">Tidak ada item order</td></tr>';
+  }
   $("editOrderCard")?.classList.add("hidden");
 }
 
 window.editOrderData = function (noNota) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (!ord) return;
+
+  const sourceItems = (Array.isArray(ord.items) && ord.items.length > 0)
+    ? ord.items
+    : state.details.filter((d) => d.no_nota === noNota);
+
+  editingOrderItems = sourceItems.map((it) => {
+    const qtyNum = Math.max(1, Number(it.qty || 1));
+    const totalNum = Number(it.total_harga_item || 0);
+    const isArea = String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2";
+    const m2 = isArea
+      ? Math.max(1, (Number(it.panjang_cm || 0) * Number(it.lebar_cm || 0)) / 10000)
+      : 1;
+    const denom = isArea ? m2 * qtyNum : qtyNum;
+    const derivedPrice = Number(it.harga_satuan) > 0
+      ? Number(it.harga_satuan)
+      : (denom > 0 ? Math.round(totalNum / denom) : totalNum);
+
+    const copy = {
+      ...it,
+      no_nota: noNota,
+      qty: qtyNum,
+      harga_satuan: derivedPrice,
+      harga_modal: Number(it.harga_modal || 0)
+    };
+    recalcEditOrderItem(copy);
+    return copy;
+  });
 
   $("editOrderCard")?.classList.remove("hidden");
   if ($("editOrderNotaBadge")) $("editOrderNotaBadge").textContent = noNota;
@@ -2069,6 +2197,7 @@ window.editOrderData = function (noNota) {
   if ($("editOrderMetode")) $("editOrderMetode").value = ord.metode_bayar || "Tunai";
   if ($("editOrderStatusProd")) $("editOrderStatusProd").value = ord.status_produksi || "ANTRE_DESAIN";
 
+  renderEditOrderItems();
   updateEditOrderPreview();
   $("editOrderCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
@@ -2091,7 +2220,10 @@ function bindOrderEditEvents() {
       return;
     }
 
+    editingOrderItems.forEach(recalcEditOrderItem);
+
     const subtotal = getOrderSubtotal(noNota);
+    const totalModal = getEditOrderTotalModal(noNota);
     const biayaDesain = getMoneyInput("editOrderDesain");
     const diskon = getMoneyInput("editOrderDiskon");
     const grandTotal = Math.max(0, subtotal + biayaDesain - diskon);
@@ -2101,10 +2233,20 @@ function bindOrderEditEvents() {
       ? "LUNAS"
       : (nominalBayar > 0 ? "DP" : "BELUM_BAYAR");
 
+    const updatedItems = editingOrderItems.map((it) => ({ ...it, no_nota: noNota }));
+    if (updatedItems.length > 0) {
+      ord.items = updatedItems;
+      state.details = state.details
+        .filter((d) => d.no_nota !== noNota)
+        .concat(updatedItems);
+    }
+
     ord.nama_pelanggan = namaTrim;
     ord.no_wa = ($("editOrderWa")?.value || "").trim();
     ord.deadline = ($("editOrderDeadline")?.value || "").trim();
     ord.subtotal = subtotal;
+    ord.total_modal = totalModal;
+    ord.estimasi_laba = grandTotal - totalModal;
     ord.biaya_desain = biayaDesain;
     ord.diskon = diskon;
     ord.grand_total = grandTotal;
@@ -2123,6 +2265,8 @@ function bindOrderEditEvents() {
           no_wa: ord.no_wa,
           deadline: ord.deadline,
           subtotal: ord.subtotal,
+          total_modal: ord.total_modal,
+          estimasi_laba: ord.estimasi_laba,
           biaya_desain: ord.biaya_desain,
           diskon: ord.diskon,
           grand_total: ord.grand_total,
@@ -2130,7 +2274,8 @@ function bindOrderEditEvents() {
           sisa_tagihan: ord.sisa_tagihan,
           status_bayar: ord.status_bayar,
           metode_bayar: ord.metode_bayar,
-          status_produksi: ord.status_produksi
+          status_produksi: ord.status_produksi,
+          items: updatedItems
         });
         if (res && res.ok === false) throw new Error(res.error);
       }
@@ -2140,7 +2285,7 @@ function bindOrderEditEvents() {
         openNotaModal(ord, state.activeWaTemplate || "konfirmasi");
       }
       resetEditOrderForm();
-      alert(`Order ${noNota} berhasil disimpan dan disinkronkan.`);
+      alert(`Order ${noNota} dan QTY item berhasil disimpan.`);
     } catch (err) {
       renderOrdersTable();
       renderFinanceTab();
