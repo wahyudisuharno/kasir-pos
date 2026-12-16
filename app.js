@@ -2158,11 +2158,22 @@ window.editOrderData = function (noNota) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
   if (!ord) return;
 
-  const sourceItems = (Array.isArray(ord.items) && ord.items.length > 0)
+  const rawSourceItems = (Array.isArray(ord.items) && ord.items.length > 0)
     ? ord.items
     : state.details.filter((d) => d.no_nota === noNota);
 
-  editingOrderItems = sourceItems.map((it) => {
+  // Cegah item ganda jika id_detail sama atau susunan identik berulang
+  const seenKeys = new Set();
+  const dedupedItems = rawSourceItems.filter((it, idx) => {
+    const key = it.id_detail
+      ? String(it.id_detail)
+      : `${it.id_produk || ""}|${it.nama_item_snapshot || ""}|${it.qty || ""}|${it.total_harga_item || ""}|${idx}`;
+    if (it.id_detail && seenKeys.has(String(it.id_detail))) return false;
+    if (it.id_detail) seenKeys.add(String(it.id_detail));
+    return true;
+  });
+
+  editingOrderItems = dedupedItems.map((it) => {
     const qtyNum = Math.max(1, Number(it.qty || 1));
     const totalNum = Number(it.total_harga_item || 0);
     const isArea = String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2";
@@ -2174,12 +2185,22 @@ window.editOrderData = function (noNota) {
       ? Number(it.harga_satuan)
       : (denom > 0 ? Math.round(totalNum / denom) : totalNum);
 
+    const matchedProd = state.katalog.find(
+      (k) =>
+        (it.id_produk && String(k.id_produk) === String(it.id_produk)) ||
+        (it.nama_item_snapshot && normCat(k.nama_produk) === normCat(it.nama_item_snapshot))
+    );
+    const resolvedModal = Number(it.harga_modal || 0) > 0
+      ? Number(it.harga_modal)
+      : Number((matchedProd && matchedProd.harga_modal) || 0);
+
     const copy = {
       ...it,
       no_nota: noNota,
+      tipe_hitung: it.tipe_hitung || (matchedProd && matchedProd.tipe_hitung) || "QTY_SATUAN",
       qty: qtyNum,
       harga_satuan: derivedPrice,
-      harga_modal: Number(it.harga_modal || 0)
+      harga_modal: resolvedModal
     };
     recalcEditOrderItem(copy);
     return copy;
