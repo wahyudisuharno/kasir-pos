@@ -295,41 +295,38 @@
         </div>
 
         <form id="formKatalog">
-          <input type="hidden" id="katIdProduk" />
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="katKategori">Kategori</label>
-              <select id="katKategori">
-                <option value="Banner">Banner</option>
-                <option value="Cetak A3">Cetak A3</option>
-                <option value="Merchandise">Merchandise</option>
-                <option value="Kalender">Kalender</option>
-                <option value="Stationery">Stationery</option>
-                <option value="Jasa">Jasa</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="katTipeHitung">Satuan / Tipe Hitung</label>
-              <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch;">
-                <select id="katTipeHitung" style="flex: 1 1 150px; min-width: 0;"></select>
-                <button type="button" id="btnToggleUnitManager" class="btn btn-sm" style="flex: 0 0 auto; white-space: nowrap;" title="Tambah atau hapus satuan hitung">+/- Satuan</button>
-              </div>
-              <div id="unitManagerBox" class="hidden" style="margin-top: 8px; padding: 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--bg-soft, rgba(148,163,184,0.08));">
-                <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Kelola Satuan / Tipe Hitung</div>
-                <div class="btn-row" style="gap: 6px; margin-bottom: 8px;">
-                  <input type="text" id="newUnitCodeInput" placeholder="Kode (mis. ROLL / RIM)" style="flex: 1; min-width: 110px;" />
-                  <input type="text" id="newUnitLabelInput" placeholder="Label (mis. roll / rim)" style="flex: 1; min-width: 100px;" />
-                  <button type="button" id="btnAddUnitType" class="btn btn-primary btn-sm">Tambah</button>
-                </div>
-                <div id="unitTypeChipsList" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
-              </div>
-            </div>
-            <div class="form-group span-2">
-              <label for="katNama">Nama Produk / Layanan *</label>
-              <input type="text" id="katNama" required placeholder="Contoh: Banner Frontlite 280gr" />
-            </div>
-            <div class="form-group">
-			  <label for="katHargaModal">Harga Modal / HPP (Rp)</label>
+		  <input type="hidden" id="katIdProduk" />
+
+		  <div class="form-row">
+			<div class="form-group">
+			  <label for="katKategori">Kategori</label>
+			  <select id="katKategori">
+				<option value="Banner">Banner</option>
+				<option value="Cetak A3">Cetak A3</option>
+				<option value="Merchandise">Merchandise</option>
+				<option value="Kalender">Kalender</option>
+				<option value="Stationery">Stationery</option>
+				<option value="Jasa">Jasa</option>
+			  </select>
+			</div>
+
+			<div class="form-group">
+			  <label for="katTipeHitung">Satuan / Tipe Hitung</label>
+			  <div class="inline-unit-row">
+				<select id="katTipeHitung"></select>
+				<button type="button" id="btnToggleUnitManager" class="btn btn-sm">+/- Satuan</button>
+			  </div>
+			</div>
+		  </div>
+
+		  <div class="form-group">
+			<label for="katNama">Nama Produk / Layanan *</label>
+			<input type="text" id="katNama" placeholder="Contoh: Banner Frontlite 280gr" required />
+		  </div>
+
+		  <div class="form-row">
+			<div class="form-group">
+			  <label for="katHargaModal">Harga Modal / HPP (Rp) *</label>
 			  <input
 				type="text"
 				id="katHargaModal"
@@ -342,7 +339,7 @@
 			</div>
 
 			<div class="form-group">
-			  <label for="katHargaDasar">Harga Jual Dasar (Rp)</label>
+			  <label for="katHargaDasar">Harga Jual Dasar (Rp) *</label>
 			  <input
 				type="text"
 				id="katHargaDasar"
@@ -354,30 +351,39 @@
 			  />
 			  <small id="katMarginPreview" class="row-sub">Estimasi Laba: Rp 5.000 (33,3%)</small>
 			</div>
+		  </div>
+
+		  <div class="form-row">
 			<div class="form-group">
-              <label for="katHargaDasar">Harga Dasar (Rp) *</label>
-              <input type="text" id="katHargaDasar" class="money-input" inputmode="numeric" value="15.000" required />
-            </div>
-            <div class="form-group">
-              <label for="katHargaGrosir">Harga Grosir Min. 10 (Rp)</label>
-              <input type="text" id="katHargaGrosir" class="money-input" inputmode="numeric" value="0" />
-            </div>
-            <div class="form-group">
-              <label for="katIdBahan">ID Bahan Terkait (Opsional)</label>
-              <input type="text" id="katIdBahan" placeholder="Contoh: BHN-FR280" />
-            </div>
-            <div class="form-group">
-              <label for="katMitraId">Mitra Produksi (Opsional)</label>
-              <select id="katMitraId">
-                <option value="">-- Internal / Tanpa Mitra --</option>
-              </select>
-            </div>
-          </div>
-          <div class="btn-row">
-            <button type="submit" class="btn btn-primary">Simpan Produk</button>
-            <button type="button" id="btnResetKatalog" class="btn">Reset Form</button>
-          </div>
-        </form>
+			  <label for="katHargaGrosir">Harga Grosir Min. 10 (Rp)</label>
+			  <input
+				type="text"
+				id="katHargaGrosir"
+				class="money-input"
+				inputmode="numeric"
+				value="0"
+				placeholder="0"
+			  />
+			</div>
+
+			<div class="form-group">
+			  <label for="katMitraId">Mitra Produksi (Opsional)</label>
+			  <select id="katMitraId">
+				<option value="">-- Internal / Tanpa Mitra --</option>
+			  </select>
+			</div>
+		  </div>
+
+		  <div class="form-group">
+			<label for="katIdBahan">ID Bahan Terkait (Opsional)</label>
+			<input type="text" id="katIdBahan" placeholder="Contoh: BHN-FR280" />
+		  </div>
+
+		  <div class="form-actions">
+			<button type="submit" class="btn btn-primary">Simpan Produk</button>
+			<button type="button" id="btnResetKatalog" class="btn">Reset Form</button>
+		  </div>
+		</form>
 
         <h3 class="sub-heading">Daftar Katalog</h3>
         <div class="form-grid" style="margin-bottom: 10px;">

@@ -459,6 +459,22 @@ function calcProductMargin(costPrice, sellPrice) {
   return { costPrice: modal, sellPrice: jual, profit, marginPct };
 }
 
+function updateKatalogMarginPreview() {
+  const previewEl = $("katMarginPreview");
+  if (!previewEl) return;
+  const modal = getMoneyInput("katHargaModal");
+  const jual = getMoneyInput("katHargaDasar");
+  const { profit, marginPct } = calcProductMargin(modal, jual);
+  const sign = profit < 0 ? "-" : "";
+  previewEl.textContent = `Estimasi Laba: ${sign}${fmtRp(Math.abs(profit))} (${marginPct}%)`;
+}
+
+function bindKatalogMarginPreview() {
+  ["katHargaModal", "katHargaDasar"].forEach((id) => {
+    $(id)?.addEventListener("input", updateKatalogMarginPreview);
+  });
+}
+
 // ==========================================
 // GOOGLE APPS SCRIPT API & SINKRONISASI
 // ==========================================
@@ -2285,6 +2301,9 @@ window.editKatalog = function (idProduk) {
   setMoneyInput("katHargaGrosir", p.harga_grosir_min10 || 0);
   if ($("katIdBahan")) $("katIdBahan").value = p.id_bahan_terkait || "";
   populatePartnerSelect(p.id_mitra || "");
+
+  updateKatalogMarginPreview();
+  $("formKatalog")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
 
 function resetKatalogForm() {
@@ -2362,6 +2381,7 @@ function bindInventoryEvents() {
     await postApi({ action: "upsertProduct", ...item });
     populateProdukSelect();
     renderInventoryTab();
+	updateKatalogMarginPreview();
     resetKatalogForm();
   });
 
@@ -2924,6 +2944,7 @@ function initApp() {
   bindMitraEvents();
   bindCustomerEvents();
   bindOrderEditEvents();
+  bindKatalogMarginPreview();
   $("btnSync")?.addEventListener("click", syncFromSheets);
 
   applyBizProfileUI();
