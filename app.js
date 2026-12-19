@@ -1760,17 +1760,48 @@ function formatItemWaDetail(it) {
   const pCm = Number(it.panjang_cm || 0);
   const lCm = Number(it.lebar_cm || 0);
   const isArea = String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2";
-  const qtyText = (isArea && pCm > 0 && lCm > 0)
-    ? `${it.qty} ${unitLabel} (${pCm}x${lCm} cm)`
-    : `${it.qty} ${unitLabel}`;
+
+  if (isArea && pCm > 0 && lCm > 0) {
+    const rawM2 = (pCm * lCm) / 10000;
+    const billedM2 = Math.max(1, rawM2);
+    const fmtM2 = (n) => Number(n.toFixed(2)).toString().replace(".", ",");
+    const rawSpec = String(it.spesifikasi_catatan || "").trim();
+    const autoDim = `${pCm}x${lCm} cm`;
+    const extraSpec = rawSpec && rawSpec !== "-" && rawSpec.toLowerCase() !== autoDim.toLowerCase()
+      ? ` — ${rawSpec}`
+      : "";
+    return `${it.nama_item_snapshot} (${pCm}x${lCm} cm, ${fmtM2(billedM2)} m², ${it.qty} ${unitLabel})${extraSpec}`;
+  }
 
   const rawSpec = String(it.spesifikasi_catatan || "").trim();
-  const autoDimSpec = (isArea && pCm > 0 && lCm > 0) ? `${pCm}x${lCm} cm` : "";
-  const hasSpec = rawSpec && rawSpec !== "-" && rawSpec.toLowerCase() !== autoDimSpec.toLowerCase();
-  const specText = hasSpec ? ` — Spek: ${rawSpec}` : "";
-
-  return `${it.nama_item_snapshot} (${qtyText})${specText}`;
+  const specText = rawSpec && rawSpec !== "-" ? ` — Spek: ${rawSpec}` : "";
+  return `${it.nama_item_snapshot} (${it.qty} ${unitLabel})${specText}`;
 }
+
+
+function formatNotaItemSpec(it) {
+  const tipe = String(it.tipe_hitung || "").trim().toUpperCase();
+  const pCm = Number(it.panjang_cm || 0);
+  const lCm = Number(it.lebar_cm || 0);
+  const rawSpec = String(it.spesifikasi_catatan || "").trim();
+  const isBanner = tipe === "LUAS_M2" || /banner|spanduk|baliho|frontlite|korcin|backlite/i.test(String(it.nama_item_snapshot || ""));
+
+  if (isBanner && pCm > 0 && lCm > 0) {
+    const rawM2 = (pCm * lCm) / 10000;
+    const billedM2 = Math.max(1, rawM2);
+    const fmtM2 = (n) => Number(n.toFixed(2)).toString().replace(".", ",");
+    const luasText = rawM2 < 1
+      ? `Luas: ${fmtM2(rawM2)} m² (bayar min. ${fmtM2(billedM2)} m²)`
+      : `Luas: ${fmtM2(billedM2)} m²`;
+    const extraSpec = rawSpec && rawSpec !== "-" && rawSpec.toLowerCase() !== `${pCm}x${lCm} cm`
+      ? ` • ${rawSpec}`
+      : "";
+    return `Ukuran: ${pCm} × ${lCm} cm • ${luasText}${extraSpec}`;
+  }
+
+  return rawSpec || "-";
+}
+
 
 function buildWaMessage(ord, templateKey = "konfirmasi") {
   const bizName = state.bizProfile.nama_usaha || DEFAULT_BIZ_PROFILE.nama_usaha;
@@ -1849,17 +1880,27 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
   if ($("notaDeadline")) $("notaDeadline").textContent = order.deadline || "-";
   if ($("notaStatusBayar")) $("notaStatusBayar").textContent = order.status_bayar;
 
-  if ($("notaItemsBody")) {
+    if ($("notaItemsBody")) {
     $("notaItemsBody").innerHTML = items.map((it) => {
       const qtyNum = Number(it.qty) || 1;
       const totalNum = Number(it.total_harga_item) || 0;
       const unitPrice = Number(it.harga_satuan) > 0
         ? Number(it.harga_satuan)
         : (qtyNum > 0 ? Math.round(totalNum / qtyNum) : totalNum);
+      const specText = formatNotaItemSpec(it);
+      const pCm = Number(it.panjang_cm || 0);
+      const lCm = Number(it.lebar_cm || 0);
+      const subUkuran = (String(it.tipe_hitung || "").toUpperCase() === "LUAS_M2" && pCm > 0 && lCm > 0)
+        ? `<div class="row-sub">Dimensi: ${pCm} cm × ${lCm} cm</div>`
+        : "";
+
       return `
         <tr>
-          <td>${it.nama_item_snapshot}</td>
-          <td>${it.spesifikasi_catatan || "-"}</td>
+          <td>
+            <strong>${it.nama_item_snapshot}</strong>
+            ${subUkuran}
+          </td>
+          <td>${specText}</td>
           <td>${it.qty} ${getUnitLabel(it.tipe_hitung)}</td>
           <td>${fmtRp(unitPrice)}</td>
           <td>${fmtRp(totalNum)}</td>
@@ -1867,6 +1908,7 @@ function openNotaModal(order, defaultTpl = "konfirmasi") {
       `;
     }).join("");
   }
+
 
   if ($("notaSubtotal")) $("notaSubtotal").textContent = fmtRp(order.subtotal);
   if ($("notaDesain")) $("notaDesain").textContent = fmtRp(order.biaya_desain);
