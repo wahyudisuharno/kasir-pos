@@ -1718,6 +1718,15 @@ function bindPosEvents() {
   });
 }
 
+function normalizeOrderDateTimeInput(rawVal, fallback = "") {
+  const clean = String(rawVal || "").trim().replace("T", " ");
+  if (!clean) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return `${clean} 00:00:00`;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(clean)) return `${clean}:00`;
+  return clean;
+}
+
+
 // ==========================================
 // PEMBAYARAN, NOTA & WHATSAPP
 // ==========================================
@@ -2253,7 +2262,9 @@ window.editOrderData = function (noNota) {
   if ($("editOrderNoNota")) $("editOrderNoNota").value = noNota;
   if ($("editOrderNama")) $("editOrderNama").value = ord.nama_pelanggan || "";
   if ($("editOrderWa")) $("editOrderWa").value = ord.no_wa || "";
+  if ($("editOrderTanggal")) $("editOrderTanggal").value = ord.tanggal_order || "";
   if ($("editOrderDeadline")) $("editOrderDeadline").value = ord.deadline || "";
+
   setMoneyInput("editOrderDesain", ord.biaya_desain || 0);
   setMoneyInput("editOrderDiskon", ord.diskon || 0);
   setMoneyInput("editOrderBayar", ord.nominal_bayar || 0);
@@ -2303,10 +2314,17 @@ function bindOrderEditEvents() {
         .filter((d) => d.no_nota !== noNota)
         .concat(updatedItems);
     }
+    const tanggalOrderBaru = normalizeOrderDateTimeInput(
+      $("editOrderTanggal")?.value,
+      ord.tanggal_order || ""
+    );
 
     ord.nama_pelanggan = namaTrim;
     ord.no_wa = ($("editOrderWa")?.value || "").trim();
-    ord.deadline = ($("editOrderDeadline")?.value || "").trim();
+    ord.tanggal_order = tanggalOrderBaru;
+    ord.deadline = normalizeOrderDateTimeInput(
+      $("editOrderDeadline")?.value,
+      ord.deadline || ""
     ord.subtotal = subtotal;
     ord.total_modal = totalModal;
     ord.estimasi_laba = grandTotal - totalModal;
