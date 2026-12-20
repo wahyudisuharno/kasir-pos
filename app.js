@@ -2325,6 +2325,7 @@ function bindOrderEditEvents() {
     ord.deadline = normalizeOrderDateTimeInput(
       $("editOrderDeadline")?.value,
       ord.deadline || ""
+    );
     ord.subtotal = subtotal;
     ord.total_modal = totalModal;
     ord.estimasi_laba = grandTotal - totalModal;
