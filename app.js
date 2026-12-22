@@ -1510,6 +1510,8 @@ function populateProdukSelect() {
     sel.value = prevVal;
   }
 
+  parsePriceTiers();
+  resolveTierForProduct();
   renderProductPickerList();
   syncSelectedProductFields();
 }
@@ -1527,6 +1529,8 @@ function bindProductPickerEvents() {
     const prodId = optBtn.getAttribute("data-prod-id");
     if ($("produkSelect")) $("produkSelect").value = prodId;
     renderProductPickerList();
+	parsePriceTiers();
+	resolveTierForProduct();
     syncSelectedProductFields();
   });
 }
@@ -1718,6 +1722,8 @@ function bindPosEvents() {
 
   $("produkSelect")?.addEventListener("change", () => {
     renderProductPickerList();
+	parsePriceTiers();
+	resolveTierForProduct();
     syncSelectedProductFields();
   });
 
