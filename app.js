@@ -1538,6 +1538,53 @@ function getSelectedProduct() {
   return filtered.find((p) => p.id_produk === id) || filtered[0];
 }
 
+function parsePriceTiers(raw) {
+  let arr = raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      arr = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+
+  return arr
+    .map((t) => ({
+      min_qty: Math.max(0, Number(t.min_qty ?? t.min ?? 0)),
+      harga_satuan: Math.max(0, parseMoney(t.harga_satuan ?? t.harga ?? 0)),
+      harga_modal: (t.harga_modal === "" || t.harga_modal === undefined || t.harga_modal === null)
+        ? null
+        : Math.max(0, parseMoney(t.harga_modal))
+    }))
+    .filter((t) => t.min_qty > 0 && t.harga_satuan > 0)
+    .sort((a, b) => a.min_qty - b.min_qty);
+}
+
+function resolveTierForProduct(prod, qty, panjangCm = 0, lebarCm = 0) {
+  const isArea = String(prod.tipe_hitung || "").toUpperCase() === "LUAS_M2";
+  const m2 = isArea ? Math.max(1, (Number(panjangCm || 0) * Number(lebarCm || 0)) / 10000) : 1;
+  const basisQty = isArea ? m2 * qty : qty;
+  const baseModal = Number(prod.harga_modal || 0);
+
+  const tiers = parsePriceTiers(prod.price_tiers || prod.tier_harga_json);
+  const matched = [...tiers].sort((a, b) => b.min_qty - a.min_qty).find((t) => basisQty >= t.min_qty);
+  if (matched) {
+    return {
+      harga_satuan: matched.harga_satuan,
+      harga_modal: matched.harga_modal !== null ? matched.harga_modal : baseModal
+    };
+  }
+
+  if (!isArea && qty >= 10 && Number(prod.harga_grosir_min10 || 0) > 0) {
+    return { harga_satuan: Number(prod.harga_grosir_min10), harga_modal: baseModal };
+  }
+
+  return { harga_satuan: Number(prod.harga_dasar || 0), harga_modal: baseModal };
+}
+
 function syncSelectedProductFields() {
   const prod = getSelectedProduct();
   if (!prod) return;
