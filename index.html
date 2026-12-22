@@ -425,6 +425,17 @@
 			<input type="text" id="katIdBahan" placeholder="Contoh: BHN-FR280" />
 		  </div>
 
+			<div class="form-group" style="grid-column: 1 / -1;">
+			  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+				<label style="margin:0;">Level / Tier Harga Kustom (Opsional)</label>
+				<button type="button" id="btnAddPriceTier" class="btn btn-sm">+ Tambah Tier</button>
+			  </div>
+			  <small class="row-sub">
+				Contoh bebas: Min 10 = Rp 15.000, Min 25 = Rp 14.000, Min 100 = Rp 12.000 (bisa sertakan modal per tier).
+			  </small>
+			  <div id="katTierRows" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+			</div>
+
 		  <div class="form-actions">
 			<button type="submit" class="btn btn-primary">Simpan Produk</button>
 			<button type="button" id="btnResetKatalog" class="btn">Reset Form</button>

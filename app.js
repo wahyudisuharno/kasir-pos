@@ -16,6 +16,7 @@ const PARTNER_STORAGE_KEY = "omah_oelin_partners_v1";
 const CUSTOMER_STORAGE_KEY = "omah_oelin_customers_v1";
 const UNIT_TYPES_STORAGE_KEY = "omah_oelin_unit_types_v1";
 const EXPENSES_STORAGE_KEY = "omah_oelin_expenses_v1";
+const TIER_STORAGE_KEY = "omah_oelin_product_tiers_v1";
 
 const DEFAULT_BIZ_PROFILE = {
   nama_usaha: "Omah Oelin Digital Printing",
@@ -418,6 +419,12 @@ function normalizeClientKatalogItem(raw) {
   const colI = String(raw.aktif ?? "").trim();
   const isBoolStr = (v) => /^(true|false|1|0|ya|aktif)$/i.test(v);
 
+  const savedMap = loadSavedTiersMap();
+  const idProd = String(raw.id_produk || "").trim();
+  const parsedTiers = parsePriceTiers(raw.tier_harga_json ?? raw.price_tiers);
+  const priceTiers = parsedTiers.length > 0 ? parsedTiers : (savedMap[idProd] || []);
+
+
   let idMitra = colH;
   let aktifRaw = colI;
 
@@ -480,6 +487,104 @@ function bindKatalogMarginPreview() {
     el.addEventListener("change", updateKatalogMarginPreview);
   });
   updateKatalogMarginPreview();
+}
+
+function parsePriceTiers(raw) {
+  let arr = raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      arr = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+
+  return arr
+    .map((t) => ({
+      min_qty: Math.max(0, Number(t.min_qty ?? t.min ?? 0)),
+      harga_satuan: Math.max(0, parseMoney(t.harga_satuan ?? t.harga ?? 0)),
+      harga_modal: t.harga_modal === "" || t.harga_modal === undefined || t.harga_modal === null
+        ? null
+        : Math.max(0, parseMoney(t.harga_modal))
+    }))
+    .filter((t) => t.min_qty > 0 && t.harga_satuan > 0)
+    .sort((a, b) => a.min_qty - b.min_qty);
+}
+
+function loadSavedTiersMap() {
+  try {
+    const raw = localStorage.getItem(TIER_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSavedTiersMap(map) {
+  localStorage.setItem(TIER_STORAGE_KEY, JSON.stringify(map));
+}
+
+function renderKatTierRows(tiers = []) {
+  const container = $("katTierRows");
+  if (!container) return;
+
+  const list = Array.isArray(tiers) ? tiers : [];
+  if (list.length === 0) {
+    container.innerHTML = '<div class="row-sub">Belum ada tier kustom. Menggunakan harga dasar & grosir min. 10.</div>';
+    return;
+  }
+
+  container.innerHTML = list.map((t, i) => `
+    <div class="tier-row" data-tier-idx="${i}" style="display:grid; grid-template-columns: 110px 1fr 1fr auto; gap:6px; align-items:center;">
+      <input type="number" class="tier-min-qty" min="1" step="any" placeholder="Min Qty" value="${Number(t.min_qty || 1)}" />
+      <input type="text" class="tier-harga money-input" inputmode="numeric" placeholder="Harga (Rp)" value="${fmtNum(t.harga_satuan || 0)}" />
+      <input type="text" class="tier-modal money-input" inputmode="numeric" placeholder="Modal (opsional)" value="${t.harga_modal === null || t.harga_modal === undefined ? "" : fmtNum(t.harga_modal)}" />
+      <button type="button" class="btn btn-sm btn-remove-tier" title="Hapus tier">×</button>
+    </div>
+  `).join("");
+
+  container.querySelectorAll(".money-input").forEach((input) => {
+    input.addEventListener("input", () => {
+      input.value = fmtNum(parseMoney(input.value));
+    });
+  });
+
+  container.querySelectorAll(".btn-remove-tier").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const current = collectKatTierRows();
+      const idx = Number(btn.closest(".tier-row")?.dataset.tierIdx);
+      current.splice(idx, 1);
+      renderKatTierRows(current);
+    });
+  });
+}
+
+function collectKatTierRows() {
+  const container = $("katTierRows");
+  if (!container) return [];
+  const rows = [...container.querySelectorAll(".tier-row")];
+  return parsePriceTiers(
+    rows.map((row) => ({
+      min_qty: row.querySelector(".tier-min-qty")?.value,
+      harga_satuan: row.querySelector(".tier-harga")?.value,
+      harga_modal: row.querySelector(".tier-modal")?.value
+    }))
+  );
+}
+
+function bindKatalogTierEditor() {
+  $("btnAddPriceTier")?.addEventListener("click", () => {
+    const current = collectKatTierRows();
+    const nextMin = current.length > 0
+      ? Number(current[current.length - 1].min_qty || 10) * 2
+      : 10;
+    current.push({ min_qty: nextMin, harga_satuan: 0, harga_modal: null });
+    renderKatTierRows(current);
+  });
 }
 
 // ==========================================
@@ -1438,18 +1543,21 @@ function syncSelectedProductFields() {
   if (!prod) return;
   const unitLabel = getUnitLabel(prod.tipe_hitung);
   const qty = Math.max(1, Number($("qtyInput")?.value || 1));
-  const useGrosir = prod.tipe_hitung !== "LUAS_M2"
-    && qty >= 10
-    && Number(prod.harga_grosir_min10) > 0;
-  const defaultPrice = useGrosir ? Number(prod.harga_grosir_min10) : Number(prod.harga_dasar);
+  const p = Number($("panjangCm")?.value || 0);
+  const l = Number($("lebarCm")?.value || 0);
+
+  const tier = resolveTierForProduct(prod, qty, p, l);
 
   if ($("qtyLabel")) $("qtyLabel").textContent = `Jumlah (${unitLabel})`;
   if ($("hargaLabel")) $("hargaLabel").textContent = `Harga per ${unitLabel} (Rp)`;
-  setMoneyInput("hargaOverride", defaultPrice);
-  setMoneyInput("modalOverride", prod.harga_modal || 0);
+  if ($("hargaOverride")) delete $("hargaOverride").dataset.manualEdit;
+  if ($("modalOverride")) delete $("modalOverride").dataset.manualEdit;
+  setMoneyInput("hargaOverride", tier.harga_satuan);
+  setMoneyInput("modalOverride", tier.harga_modal);
   $("bannerDimsBox")?.classList.toggle("hidden", prod.tipe_hitung !== "LUAS_M2");
   updateItemPreview();
 }
+
 
 function computeItemTotal(prod, qty, panjangCm, lebarCm, hargaSatuan, modalSatuan = 0) {
   const unitLabel = getUnitLabel(prod.tipe_hitung);
@@ -1560,22 +1668,41 @@ function bindPosEvents() {
     if ($("produkSearchInput")) $("produkSearchInput").value = "";
     populateProdukSelect();
   });
+
   $("produkSelect")?.addEventListener("change", () => {
     renderProductPickerList();
     syncSelectedProductFields();
   });
-  $("qtyInput")?.addEventListener("input", () => {
+
+  const applyAutoTierOnChange = () => {
     const prod = getSelectedProduct();
+    if (!prod) return;
     const qty = Math.max(1, Number($("qtyInput")?.value || 1));
-    if (prod && prod.tipe_hitung !== "LUAS_M2") {
-      const useGrosir = qty >= 10 && Number(prod.harga_grosir_min10) > 0;
-      const price = useGrosir ? Number(prod.harga_grosir_min10) : Number(prod.harga_dasar);
-      setMoneyInput("hargaOverride", price);
+    const p = Number($("panjangCm")?.value || 0);
+    const l = Number($("lebarCm")?.value || 0);
+    const tier = resolveTierForProduct(prod, qty, p, l);
+
+    if ($("hargaOverride") && !$("hargaOverride").dataset.manualEdit) {
+      setMoneyInput("hargaOverride", tier.harga_satuan);
+    }
+    if ($("modalOverride") && !$("modalOverride").dataset.manualEdit) {
+      setMoneyInput("modalOverride", tier.harga_modal);
     }
     updateItemPreview();
+  };
+
+  $("qtyInput")?.addEventListener("input", applyAutoTierOnChange);
+  ["panjangCm", "lebarCm"].forEach((id) => {
+    $(id)?.addEventListener("input", applyAutoTierOnChange);
   });
-  ["panjangCm", "lebarCm", "hargaOverride", "modalOverride"].forEach((id) => {
-    $(id)?.addEventListener("input", updateItemPreview);
+
+  $("hargaOverride")?.addEventListener("input", () => {
+    if ($("hargaOverride")) $("hargaOverride").dataset.manualEdit = "1";
+    updateItemPreview();
+  });
+  $("modalOverride")?.addEventListener("input", () => {
+    if ($("modalOverride")) $("modalOverride").dataset.manualEdit = "1";
+    updateItemPreview();
   });
 
   $("btnAddItem")?.addEventListener("click", () => {
@@ -1609,12 +1736,16 @@ function bindPosEvents() {
     });
 
     if ($("spesifikasiInput")) $("spesifikasiInput").value = "";
+    if ($("hargaOverride")) delete $("hargaOverride").dataset.manualEdit;
+    if ($("modalOverride")) delete $("modalOverride").dataset.manualEdit;
     renderCart();
     updateSummary();
   });
 
   $("btnClearCart")?.addEventListener("click", () => {
     state.cart = [];
+    if ($("hargaOverride")) delete $("hargaOverride").dataset.manualEdit;
+    if ($("modalOverride")) delete $("modalOverride").dataset.manualEdit;
     renderCart();
     updateSummary();
   });
@@ -1717,6 +1848,7 @@ function bindPosEvents() {
     updateSummary();
   });
 }
+
 
 function normalizeOrderDateTimeInput(rawVal, fallback = "") {
   const clean = String(rawVal || "").trim().replace("T", " ");
@@ -2606,6 +2738,15 @@ function bindInventoryEvents() {
       id_mitra: $("katMitraId")?.value || "",
       aktif: true
     };
+
+	const priceTiers = collectKatTierRows();
+	item.price_tiers = priceTiers;
+	item.tier_harga_json = priceTiers.length > 0 ? JSON.stringify(priceTiers) : "";
+
+	const tiersMap = loadSavedTiersMap();
+	if (priceTiers.length > 0) tiersMap[idVal] = priceTiers;
+	else delete tiersMap[idVal];
+	saveSavedTiersMap(tiersMap);
 
     const idx = state.katalog.findIndex((k) => k.id_produk === idVal);
     if (idx >= 0) state.katalog.splice(idx, 1);
