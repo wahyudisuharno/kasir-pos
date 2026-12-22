@@ -272,8 +272,6 @@ function bindMoneyInputs() {
   });
 }
 
-const TIER_STORAGE_KEY = "omah_oelin_product_tiers_v1";
-
 function parsePriceTiers(raw) {
   let arr = raw;
   if (typeof raw === "string") {
