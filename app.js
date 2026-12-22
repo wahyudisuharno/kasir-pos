@@ -1610,13 +1610,21 @@ function parsePriceTiers(raw) {
 }
 
 function resolveTierForProduct(prod, qty, panjangCm = 0, lebarCm = 0) {
-  const isArea = String(prod.tipe_hitung || "").toUpperCase() === "LUAS_M2";
-  const m2 = isArea ? Math.max(1, (Number(panjangCm || 0) * Number(lebarCm || 0)) / 10000) : 1;
+  if (!prod) {
+    return { harga_satuan: 0, harga_modal: 0 };
+  }
+  const tipeHitung = String(prod.tipe_hitung || "QTY_SATUAN").toUpperCase();
+  const isArea = tipeHitung === "LUAS_M2";
+  const m2 = isArea
+    ? Math.max(1, (Number(panjangCm || 0) * Number(lebarCm || 0)) / 10000)
+    : 1;
   const basisQty = isArea ? m2 * qty : qty;
   const baseModal = Number(prod.harga_modal || 0);
 
   const tiers = parsePriceTiers(prod.price_tiers || prod.tier_harga_json);
-  const matched = [...tiers].sort((a, b) => b.min_qty - a.min_qty).find((t) => basisQty >= t.min_qty);
+  const matched = [...tiers]
+    .sort((a, b) => b.min_qty - a.min_qty)
+    .find((t) => basisQty >= t.min_qty);
   if (matched) {
     return {
       harga_satuan: matched.harga_satuan,
@@ -1634,7 +1642,8 @@ function resolveTierForProduct(prod, qty, panjangCm = 0, lebarCm = 0) {
 function syncSelectedProductFields() {
   const prod = getSelectedProduct();
   if (!prod) return;
-  const unitLabel = getUnitLabel(prod.tipe_hitung);
+  const tipeHitung = String(prod.tipe_hitung || "QTY_SATUAN").toUpperCase();
+  const unitLabel = getUnitLabel(tipeHitung);
   const qty = Math.max(1, Number($("qtyInput")?.value || 1));
   const p = Number($("panjangCm")?.value || 0);
   const l = Number($("lebarCm")?.value || 0);
@@ -1647,10 +1656,9 @@ function syncSelectedProductFields() {
   if ($("modalOverride")) delete $("modalOverride").dataset.manualEdit;
   setMoneyInput("hargaOverride", tier.harga_satuan);
   setMoneyInput("modalOverride", tier.harga_modal);
-  $("bannerDimsBox")?.classList.toggle("hidden", prod.tipe_hitung !== "LUAS_M2");
+  $("bannerDimsBox")?.classList.toggle("hidden", tipeHitung !== "LUAS_M2");
   updateItemPreview();
 }
-
 
 function computeItemTotal(prod, qty, panjangCm, lebarCm, hargaSatuan, modalSatuan = 0) {
   const unitLabel = getUnitLabel(prod.tipe_hitung);
