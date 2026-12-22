@@ -272,6 +272,124 @@ function bindMoneyInputs() {
   });
 }
 
+const TIER_STORAGE_KEY = "omah_oelin_product_tiers_v1";
+
+function parsePriceTiers(raw) {
+  let arr = raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      arr = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+
+  return arr
+    .map((t) => ({
+      min_qty: Math.max(0, Number(t.min_qty ?? t.min ?? 0)),
+      harga_satuan: Math.max(0, parseMoney(t.harga_satuan ?? t.harga ?? 0)),
+      harga_modal: (t.harga_modal === "" || t.harga_modal === undefined || t.harga_modal === null)
+        ? null
+        : Math.max(0, parseMoney(t.harga_modal))
+    }))
+    .filter((t) => t.min_qty > 0 && t.harga_satuan > 0)
+    .sort((a, b) => a.min_qty - b.min_qty);
+}
+
+function loadSavedTiersMap() {
+  try {
+    const raw = localStorage.getItem(TIER_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSavedTiersMap(map) {
+  localStorage.setItem(TIER_STORAGE_KEY, JSON.stringify(map));
+}
+
+function collectKatTierRows() {
+  const container = $("katTierRows");
+  if (!container) return [];
+  const rows = [...container.querySelectorAll(".tier-row")];
+  return rows
+    .map((row) => {
+      const minRaw = row.querySelector(".tier-min-qty")?.value;
+      const hargaRaw = row.querySelector(".tier-harga")?.value;
+      const modalRaw = row.querySelector(".tier-modal")?.value;
+      return {
+        min_qty: Math.max(0, Number(minRaw || 0)),
+        harga_satuan: Math.max(0, parseMoney(hargaRaw)),
+        harga_modal: String(modalRaw || "").trim() === "" ? null : Math.max(0, parseMoney(modalRaw))
+      };
+    })
+    .filter((t) => t.min_qty > 0)
+    .sort((a, b) => a.min_qty - b.min_qty);
+}
+
+function renderKatTierRows(tiers = []) {
+  const container = $("katTierRows");
+  if (!container) return;
+
+  const list = Array.isArray(tiers) ? tiers : [];
+  if (list.length === 0) {
+    container.innerHTML = '<div class="row-sub">Belum ada tier kustom. Menggunakan harga dasar & grosir min. 10.</div>';
+    return;
+  }
+
+  container.innerHTML = list.map((t, i) => `
+    <div class="tier-row" data-tier-idx="${i}" style="display:grid; grid-template-columns: 110px 1fr 1fr auto; gap:6px; align-items:center;">
+      <input type="number" class="tier-min-qty" min="1" step="any" placeholder="Min Qty" value="${Number(t.min_qty || 1)}" />
+      <input type="text" class="tier-harga money-input" inputmode="numeric" placeholder="Harga (Rp)" value="${fmtNum(t.harga_satuan || 0)}" />
+      <input type="text" class="tier-modal money-input" inputmode="numeric" placeholder="Modal (opsional)" value="${t.harga_modal === null || t.harga_modal === undefined ? "" : fmtNum(t.harga_modal)}" />
+      <button type="button" class="btn btn-sm btn-remove-tier" title="Hapus tier">×</button>
+    </div>
+  `).join("");
+
+  container.querySelectorAll(".money-input").forEach((input) => {
+    input.addEventListener("input", () => {
+      input.value = fmtNum(parseMoney(input.value));
+    });
+  });
+
+  container.querySelectorAll(".btn-remove-tier").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const current = collectKatTierRows();
+      const idx = Number(btn.closest(".tier-row")?.dataset.tierIdx);
+      current.splice(idx, 1);
+      renderKatTierRows(current);
+    });
+  });
+}
+
+function bindKatalogTierEditor() {
+  const btn = $("btnAddPriceTier");
+  if (!btn || btn.dataset.tierBound === "1") return;
+  btn.dataset.tierBound = "1";
+
+  btn.addEventListener("click", () => {
+    const current = collectKatTierRows();
+    const baseHarga = getMoneyInput("katHargaDasar") || 0;
+    const baseModal = getMoneyInput("katHargaModal") || 0;
+    const nextMin = current.length > 0
+      ? Number(current[current.length - 1].min_qty || 10) * 2
+      : 10;
+
+    current.push({
+      min_qty: nextMin,
+      harga_satuan: baseHarga,
+      harga_modal: baseModal > 0 ? baseModal : null
+    });
+    renderKatTierRows(current);
+  });
+}
+
+
 // ==========================================
 // STORAGE & STATE
 // ==========================================
@@ -487,80 +605,6 @@ function bindKatalogMarginPreview() {
     el.addEventListener("change", updateKatalogMarginPreview);
   });
   updateKatalogMarginPreview();
-}
-
-function parsePriceTiers(raw) {
-  let arr = raw;
-  if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    if (!trimmed) return [];
-    try {
-      arr = JSON.parse(trimmed);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(arr)) return [];
-
-  return arr
-    .map((t) => ({
-      min_qty: Math.max(0, Number(t.min_qty ?? t.min ?? 0)),
-      harga_satuan: Math.max(0, parseMoney(t.harga_satuan ?? t.harga ?? 0)),
-      harga_modal: t.harga_modal === "" || t.harga_modal === undefined || t.harga_modal === null
-        ? null
-        : Math.max(0, parseMoney(t.harga_modal))
-    }))
-    .filter((t) => t.min_qty > 0 && t.harga_satuan > 0)
-    .sort((a, b) => a.min_qty - b.min_qty);
-}
-
-function loadSavedTiersMap() {
-  try {
-    const raw = localStorage.getItem(TIER_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveSavedTiersMap(map) {
-  localStorage.setItem(TIER_STORAGE_KEY, JSON.stringify(map));
-}
-
-function renderKatTierRows(tiers = []) {
-  const container = $("katTierRows");
-  if (!container) return;
-
-  const list = Array.isArray(tiers) ? tiers : [];
-  if (list.length === 0) {
-    container.innerHTML = '<div class="row-sub">Belum ada tier kustom. Menggunakan harga dasar & grosir min. 10.</div>';
-    return;
-  }
-
-  container.innerHTML = list.map((t, i) => `
-    <div class="tier-row" data-tier-idx="${i}" style="display:grid; grid-template-columns: 110px 1fr 1fr auto; gap:6px; align-items:center;">
-      <input type="number" class="tier-min-qty" min="1" step="any" placeholder="Min Qty" value="${Number(t.min_qty || 1)}" />
-      <input type="text" class="tier-harga money-input" inputmode="numeric" placeholder="Harga (Rp)" value="${fmtNum(t.harga_satuan || 0)}" />
-      <input type="text" class="tier-modal money-input" inputmode="numeric" placeholder="Modal (opsional)" value="${t.harga_modal === null || t.harga_modal === undefined ? "" : fmtNum(t.harga_modal)}" />
-      <button type="button" class="btn btn-sm btn-remove-tier" title="Hapus tier">×</button>
-    </div>
-  `).join("");
-
-  container.querySelectorAll(".money-input").forEach((input) => {
-    input.addEventListener("input", () => {
-      input.value = fmtNum(parseMoney(input.value));
-    });
-  });
-
-  container.querySelectorAll(".btn-remove-tier").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const current = collectKatTierRows();
-      const idx = Number(btn.closest(".tier-row")?.dataset.tierIdx);
-      current.splice(idx, 1);
-      renderKatTierRows(current);
-    });
-  });
 }
 
 function collectKatTierRows() {
@@ -3373,6 +3417,8 @@ function initApp() {
   bindCustomerEvents();
   bindOrderEditEvents();
   bindKatalogMarginPreview();
+  bindKatalogTierEditor();
+  renderKatTierRows([]);
   $("btnSync")?.addEventListener("click", syncFromSheets);
 
   applyBizProfileUI();
