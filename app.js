@@ -387,6 +387,64 @@ function bindKatalogTierEditor() {
   });
 }
 
+function getProductTiers(prod) {
+  if (!prod) return [];
+  let tiers = typeof parsePriceTiers === "function"
+    ? parsePriceTiers(prod.price_tiers || prod.tier_harga_json)
+    : [];
+  if (tiers.length === 0 && typeof loadSavedTiersMap === "function") {
+    const savedMap = loadSavedTiersMap();
+    tiers = typeof parsePriceTiers === "function"
+      ? parsePriceTiers(savedMap[prod.id_produk])
+      : [];
+  }
+  return tiers;
+}
+
+function renderProductTierInfo(prod, qty, panjangCm = 0, lebarCm = 0) {
+  const box = $("productTierInfo");
+  if (!box) return;
+
+  const tiers = getProductTiers(prod);
+  if (!prod || tiers.length === 0) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+
+  const isArea = String(prod.tipe_hitung || "").toUpperCase() === "LUAS_M2";
+  const m2 = isArea
+    ? Math.max(1, (Number(panjangCm || 0) * Number(lebarCm || 0)) / 10000)
+    : 1;
+  const basisQty = isArea ? m2 * qty : qty;
+  const unitLabel = isArea ? "m²" : (getUnitLabel(prod.tipe_hitung) || "pcs");
+
+  const activeTier = [...tiers]
+    .sort((a, b) => b.min_qty - a.min_qty)
+    .find((t) => basisQty >= t.min_qty);
+
+  const chips = tiers.map((t) => {
+    const isActive = activeTier && activeTier.min_qty === t.min_qty;
+    const modalTxt = t.harga_modal !== null && t.harga_modal !== undefined
+      ? ` · Modal ${fmtRp(t.harga_modal)}`
+      : "";
+    return `<span class="tier-chip ${isActive ? "is-active" : ""}">Min ${t.min_qty} ${unitLabel}: ${fmtRp(t.harga_satuan)}${modalTxt}</span>`;
+  }).join("");
+
+  const statusTxt = activeTier
+    ? `Tier aktif: <strong>Min ${activeTier.min_qty} ${unitLabel}</strong> (${fmtRp(activeTier.harga_satuan)})`
+    : `Punya ${tiers.length} tier harga (belum mencapai min. ${tiers[0].min_qty} ${unitLabel})`;
+
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="tier-info-head">
+      <span class="tier-badge">TIER AKTIF</span>
+      <span>${statusTxt}</span>
+    </div>
+    <div class="tier-chip-list">${chips}</div>
+  `;
+}
+
 
 // ==========================================
 // STORAGE & STATE
@@ -1657,6 +1715,7 @@ function syncSelectedProductFields() {
   setMoneyInput("hargaOverride", tier.harga_satuan);
   setMoneyInput("modalOverride", tier.harga_modal);
   $("bannerDimsBox")?.classList.toggle("hidden", tipeHitung !== "LUAS_M2");
+  renderProductTierInfo(prod, qty, p, l);
   updateItemPreview();
 }
 
@@ -1705,6 +1764,7 @@ function updateItemPreview() {
   const calc = computeItemTotal(prod, qty, p, l, harga, modal);
   if ($("itemCalcDesc")) $("itemCalcDesc").textContent = calc.desc;
   if ($("itemCalcTotal")) $("itemCalcTotal").textContent = fmtRp(calc.total);
+  renderProductTierInfo(prod, qty, p, l);
 }
 
 function renderCart() {
