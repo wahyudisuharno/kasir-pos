@@ -2813,6 +2813,10 @@ function resetKatalogForm() {
   setMoneyInput("katHargaDasar", 15000);
   setMoneyInput("katHargaGrosir", 0);
   populatePartnerSelect("");
+  renderKatTierRows([]);
+  if (typeof updateKatalogMarginPreview === "function") {
+    updateKatalogMarginPreview();
+  }
 }
 
 window.adjustStockUI = async function (idBahan, delta) {
@@ -2891,6 +2895,9 @@ function bindInventoryEvents() {
     renderInventoryTab();
 	updateKatalogMarginPreview();
     resetKatalogForm();
+	renderKatalogTable();
+	populateProdukSelect();
+	renderProductPickerList();
   });
 
   $("formTambahStok")?.addEventListener("submit", (e) => {
