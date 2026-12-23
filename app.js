@@ -2789,7 +2789,7 @@ function renderInventoryTab() {
 }
 
 window.editKatalog = function (idProduk) {
-  const p = state.katalog.find((item) => item.id_produk === idProduk);
+  const p = state.katalog.find((item) => String(item.id_produk) === String(idProduk));
   if (!p) return;
   if ($("katIdProduk")) $("katIdProduk").value = p.id_produk;
   if ($("katKategori")) $("katKategori").value = formatCategoryLabel(p.kategori);
@@ -2801,9 +2801,23 @@ window.editKatalog = function (idProduk) {
   if ($("katIdBahan")) $("katIdBahan").value = p.id_bahan_terkait || "";
   populatePartnerSelect(p.id_mitra || "");
 
+  let tiers = typeof parsePriceTiers === "function"
+    ? parsePriceTiers(p.price_tiers || p.tier_harga_json)
+    : [];
+  if (tiers.length === 0 && typeof loadSavedTiersMap === "function") {
+    const savedMap = loadSavedTiersMap();
+    tiers = typeof parsePriceTiers === "function"
+      ? parsePriceTiers(savedMap[p.id_produk])
+      : [];
+  }
+  if (typeof renderKatTierRows === "function") {
+    renderKatTierRows(tiers);
+  }
+
   updateKatalogMarginPreview();
   $("formKatalog")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
+
 
 function resetKatalogForm() {
   $("formKatalog")?.reset();
