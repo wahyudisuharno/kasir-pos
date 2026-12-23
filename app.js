@@ -1661,8 +1661,17 @@ function syncSelectedProductFields() {
 }
 
 function computeItemTotal(prod, qty, panjangCm, lebarCm, hargaSatuan, modalSatuan = 0) {
-  const unitLabel = getUnitLabel(prod.tipe_hitung);
-  if (prod.tipe_hitung === "LUAS_M2") {
+  if (!prod) {
+    return {
+      total: 0,
+      totalModal: 0,
+      profit: 0,
+      desc: "-"
+    };
+  }
+  const tipeHitung = String(prod.tipe_hitung || "QTY_SATUAN").toUpperCase();
+  const unitLabel = getUnitLabel(tipeHitung);
+  if (tipeHitung === "LUAS_M2") {
     const rawM2 = (Number(panjangCm || 0) * Number(lebarCm || 0)) / 10000;
     const billedM2 = Math.max(1, rawM2);
     const m2Fmt = billedM2.toFixed(2).replace(".", ",");
@@ -2228,13 +2237,16 @@ function getOrderSortTime(o) {
 function renderOrdersTable() {
   const tbody = $("ordersBody");
   if (!tbody) return;
-  const q = ($("searchOrder")?.value || "").toLowerCase();
-  const selectedDate = $("filterTanggalOrder")?.value || "";
 
-  const filtered = state.orders
+  const q = String($("searchOrder")?.value || "").trim().toLowerCase();
+  const selectedDate = String($("filterTanggalOrder")?.value || "").trim();
+  const ordersList = Array.isArray(state.orders) ? state.orders.filter(Boolean) : [];
+
+  const filtered = ordersList
     .filter((o) => {
-      const matchText = String(o.no_nota).toLowerCase().includes(q)
-        || String(o.nama_pelanggan).toLowerCase().includes(q);
+      const noNota = String(o.no_nota || "");
+      const nama = String(o.nama_pelanggan || "");
+      const matchText = !q || noNota.toLowerCase().includes(q) || nama.toLowerCase().includes(q);
       const matchDate = !selectedDate || extractYmd(o.tanggal_order) === selectedDate;
       return matchText && matchDate;
     })
@@ -2251,43 +2263,61 @@ function renderOrdersTable() {
   }
 
   tbody.innerHTML = filtered.map((o) => {
-    const badgeClass = o.status_bayar === "LUNAS"
+    const noNota = String(o.no_nota || "");
+    const namaPelanggan = String(o.nama_pelanggan || "-");
+    const statusBayar = String(o.status_bayar || "BELUM_BAYAR").toUpperCase();
+    const statusProd = String(o.status_produksi || "ANTRE_DESAIN").toUpperCase();
+    const grandTotal = Number(o.grand_total || 0);
+    const sisaTagihan = Math.max(0, Number(o.sisa_tagihan || 0));
+
+    const badgeClass = statusBayar === "LUNAS"
       ? "lunas"
-      : (o.status_bayar === "DP" ? "dp" : "");
-    const statusOpts = PROD_STATUSES.map((st) =>
-      `<option value="${st}" ${o.status_produksi === st ? "selected" : ""}>${st}</option>`
+      : (statusBayar === "DP" ? "dp" : "");
+
+    const statusList = Array.isArray(PROD_STATUSES) && PROD_STATUSES.length > 0
+      ? PROD_STATUSES
+      : ["ANTRE_DESAIN", "PROSES_CETAK", "FINISHING", "SIAP_AMBIL", "SELESAI"];
+
+    const statusOpts = statusList.map((st) =>
+      `<option value="${st}" ${statusProd === st ? "selected" : ""}>${st}</option>`
     ).join("");
-    const lunasiBtn = Number(o.sisa_tagihan) > 0
-      ? `<button type="button" class="btn btn-primary btn-sm" onclick="openBillingWaPreview('${o.no_nota}')">Lunasi</button>`
+
+    const lunasiBtn = sisaTagihan > 0
+      ? `<button type="button" class="btn btn-primary btn-sm" onclick="openBillingWaPreview('${noNota.replace(/'/g, "\\'")}')">Lunasi</button>`
       : "";
-    const tglTampil = String(o.tanggal_order || "-").slice(0, 16);
+
+    const tglRaw = o.tanggal_order instanceof Date
+      ? formatLocalDateTime(o.tanggal_order)
+      : String(o.tanggal_order || "-");
+    const tglTampil = tglRaw.slice(0, 16);
 
     return `
       <tr>
         <td>
-          <strong>${o.no_nota}</strong>
+          <strong>${noNota || "-"}</strong>
           <div class="row-sub">${tglTampil}</div>
         </td>
-        <td>${o.nama_pelanggan}</td>
+        <td>${namaPelanggan}</td>
         <td>
-          <div>${fmtRp(o.grand_total)}</div>
-          <small class="row-sub">Sisa: ${fmtRp(o.sisa_tagihan)}</small>
+          <div>${fmtRp(grandTotal)}</div>
+          <small class="row-sub">Sisa: ${fmtRp(sisaTagihan)}</small>
         </td>
-        <td><span class="badge ${badgeClass}">${o.status_bayar}</span></td>
+        <td><span class="badge ${badgeClass}">${statusBayar}</span></td>
         <td>
-          <select class="status-select" onchange="changeOrderStatus('${o.no_nota}', this.value)">
+          <select class="status-select" onchange="changeOrderStatus('${noNota.replace(/'/g, "\\'")}', this.value)">
             ${statusOpts}
           </select>
         </td>
         <td class="nowrap-cell">
-          <button type="button" class="btn btn-sm" onclick="previewOrderNota('${o.no_nota}')">Preview</button>
-          <button type="button" class="btn btn-sm" onclick="editOrderData('${o.no_nota}')">Edit</button>
+          <button type="button" class="btn btn-sm" onclick="previewOrderNota('${noNota.replace(/'/g, "\\'")}')">Preview</button>
+          <button type="button" class="btn btn-sm" onclick="editOrderData('${noNota.replace(/'/g, "\\'")}')">Edit</button>
           ${lunasiBtn}
         </td>
       </tr>
     `;
   }).join("");
 }
+
 
 window.previewOrderNota = function (noNota) {
   const ord = state.orders.find((o) => o.no_nota === noNota);
